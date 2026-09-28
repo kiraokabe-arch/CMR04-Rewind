@@ -1,0 +1,26 @@
+# Game files are never committed: keep your own executables here for local testing only.
+reference/
+
+# Build output
+out/
+bin/
+obj/
+*.exe
+*.dll
+*.pdb
+*.obj
+*.lib
+*.exp
+*.ilk
+*.res
+
+# Runtime files
+*.log
+CMR04Rewind.ini
+
+# Python / editors
+__pycache__/
+*.pyc
+.vs/
+.vscode/
+*.user
