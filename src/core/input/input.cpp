@@ -443,13 +443,17 @@ public:
         if (g_cfg.triggersFromCentre) rt = -rt;
         const double axisValue[kAxes] = {lx, -ly, lt, rx, -ry, rt};
         const bool isTrigger[kAxes] = {false, false, true, false, false, true};
+        // Past the game's deadzone only along the main direction of each stick: the small
+        // sideways part of a push stays inside it, so menus do not take a push right for a push up.
+        auto main = [](double a, double b) { return std::fabs(a) >= 0.4 * std::sqrt(a * a + b * b); };
+        const bool skipDz[kAxes] = {main(lx, ly), main(ly, lx), true, main(rx, ry), main(ry, rx), true};
         for (int i = 0; i < kObjCount; ++i) {
             int ofs = format_.ofs[i];
             if (ofs < 0) continue;
             const Obj& o = kObjs[i];
             if (o.kind == kAxis) {
                 if (DWORD(ofs) + 4 > size) continue;
-                *reinterpret_cast<LONG*>(out + ofs) = scale(axes_[o.inst], axisValue[o.inst], isTrigger[o.inst]);
+                *reinterpret_cast<LONG*>(out + ofs) = scale(axes_[o.inst], axisValue[o.inst], isTrigger[o.inst], skipDz[o.inst]);
             } else if (o.kind == kButton) {
                 if (DWORD(ofs) >= size) continue;
                 out[ofs] = ok && (gp.wButtons & kButtonBits[o.inst]) ? 0x80 : 0;
@@ -759,7 +763,7 @@ private:
         return t <= dz ? 0 : (t - dz) / (1 - dz);
     }
     // n in -1..1 (sticks) or 0..1 (triggers) to the axis range, with DirectInput deadzone/saturation
-    static LONG scale(const AxisProps& a, double n, bool isTrigger) {
+    static LONG scale(const AxisProps& a, double n, bool isTrigger, bool skipDz) {
         double dz = a.deadzone / 10000.0, sat = a.saturation / 10000.0, m = std::fabs(n);
         if (sat <= dz) sat = dz + 0.0001;
         m = m <= dz ? 0 : m >= sat ? 1 : (m - dz) / (sat - dz);
@@ -768,7 +772,7 @@ private:
         // only one and the whole stick or trigger travel is usable.
         // Gamepad pedals then drop another 64/255 of that value, (v - 64) * 255/191: triggers
         // start past that too.
-        if (g_cfg.skipGameDeadzone && m > 0) {
+        if (g_cfg.skipGameDeadzone && skipDz && m > 0) {
             if (isTrigger) m = kPedalDeadzone + m * (1.0 - kPedalDeadzone);
             m = kGameDeadzone + m * (1.0 - kGameDeadzone);
         }
