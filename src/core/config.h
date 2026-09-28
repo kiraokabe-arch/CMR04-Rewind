@@ -24,8 +24,8 @@ struct InputConfig {
     // centre, and for a gamepad takes the accelerator from the lower half and the brake from the
     // upper half. full = rest at the minimum (the controls menu then refuses the axes).
     bool triggersFromCentre = true;
-    bool skipGameDeadzone = true;  // [Controller] SkipGameDeadzone: start past the game's own 24% deadzone
-    int vibration = 70;         // [Controller] Vibration, % (0 = off)
+    bool skipGameDeadzone = true;  // [Controller] SkipGameDeadzone: start past the game's own deadzones (axes 24%, pedals 25% more)
+    int vibration = 50;         // [Controller] Vibration, % (0 = off)
     bool startPauses = true;    // [Controller] StartPauses: Start also acts as the Esc key
 };
 

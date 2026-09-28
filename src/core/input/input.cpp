@@ -137,6 +137,7 @@ const Obj kObjs[] = {
 constexpr int kObjCount = int(sizeof kObjs / sizeof kObjs[0]);
 constexpr int kAxes = 6, kButtons = 10, kPovs = 1;
 constexpr double kGameDeadzone = 8000.0 / 32767.0 + 2.0 / 255.0;
+constexpr double kPedalDeadzone = 65.0 / 255.0;
 const WORD kButtonBits[kButtons] = {XINPUT_GAMEPAD_A, XINPUT_GAMEPAD_B, XINPUT_GAMEPAD_X, XINPUT_GAMEPAD_Y,
                                     XINPUT_GAMEPAD_LEFT_SHOULDER, XINPUT_GAMEPAD_RIGHT_SHOULDER, XINPUT_GAMEPAD_BACK,
                                     XINPUT_GAMEPAD_START, XINPUT_GAMEPAD_LEFT_THUMB, XINPUT_GAMEPAD_RIGHT_THUMB};
@@ -765,7 +766,12 @@ private:
         // The game ignores the first 8000/32767 of every analog axis on each side of the centre
         // (plus one step of its 0-255 reading): start past that, so our own small deadzone is the
         // only one and the whole stick or trigger travel is usable.
-        if (g_cfg.skipGameDeadzone && m > 0) m = kGameDeadzone + m * (1.0 - kGameDeadzone);
+        // Gamepad pedals then drop another 64/255 of that value, (v - 64) * 255/191: triggers
+        // start past that too.
+        if (g_cfg.skipGameDeadzone && m > 0) {
+            if (isTrigger) m = kPedalDeadzone + m * (1.0 - kPedalDeadzone);
+            m = kGameDeadzone + m * (1.0 - kGameDeadzone);
+        }
         n = std::copysign(m, n);
         double lo = a.min, hi = a.max, v;
         if (!isTrigger)
