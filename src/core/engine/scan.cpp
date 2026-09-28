@@ -37,7 +37,7 @@ std::vector<uint32_t> findAll(const Memory& mem, const Pattern& p, size_t maxHit
     size_t k = 0;  // first fixed byte, used to skip ahead with memchr
     while (k < p.size() && !p.mask[k]) ++k;
     for (const Section& s : mem.sections) {
-        if (!s.executable() || s.size < p.size()) continue;
+        if (!s.executable() || s.size < p.size() || !mem.readable(s.va, s.size)) continue;
         const uint8_t* data = mem.view(s.va, s.size);
         if (!data) continue;
         size_t last = s.size - p.size();

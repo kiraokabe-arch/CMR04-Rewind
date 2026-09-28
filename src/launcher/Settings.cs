@@ -1,0 +1,189 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+
+namespace Rewind
+{
+    // Options of CMR04Rewind.ini (read by the core DLL at every game start).
+    class Settings
+    {
+        public int Width, Height;            // 0 = keep the resolution chosen in the game
+        public double FovAspect = 1.6;       // aspect whose vertical view is kept, 0 = original
+        public bool WidescreenHud = true;
+        public int Grass = 240;              // metres, 60 = original
+        public double Objects = 2.0;         // 1 = original
+        public double Detail = 1.5;          // 1 = original
+        public bool SplitVertical = true, SplitThree = true, ArrowsTopRight = true;
+        public bool UnlockAll;
+        public string QuickRaceClass = "random";  // original, random, 4wd, 2wd, groupb, bonus
+        public bool FinishBoxFix = true;
+
+        static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+
+        public static Settings Recommended(double aspect)
+        {
+            return new Settings
+            {
+                FovAspect = aspect > 1.65 ? 1.6 : 0,
+                WidescreenHud = aspect > 1.4,
+                SplitVertical = aspect >= 1.9,
+                SplitThree = aspect >= 1.9,
+            };
+        }
+
+        public static Settings Maximum(double aspect)
+        {
+            Settings s = Recommended(aspect);
+            s.FovAspect = aspect > 1.34 ? 4.0 / 3.0 : 0;
+            return s;
+        }
+
+        public static Settings Original()
+        {
+            return new Settings
+            {
+                FovAspect = 0, WidescreenHud = false, Grass = 60, Objects = 1, Detail = 1,
+                SplitVertical = false, SplitThree = false, ArrowsTopRight = false,
+                QuickRaceClass = "original", FinishBoxFix = false,
+            };
+        }
+
+        public Settings Clone() { return (Settings)MemberwiseClone(); }
+
+        // ---- INI ----
+
+        public static Settings Load(string path, double aspect)
+        {
+            Settings s = Recommended(aspect);
+            if (!File.Exists(path)) return s;
+            var ini = Ini.Read(path);
+            s.Width = ini.Int("Display", "Width", 0);
+            s.Height = ini.Int("Display", "Height", 0);
+            s.FovAspect = ParseAspect(ini.Str("Camera", "FieldOfView", null), s.FovAspect);
+            s.WidescreenHud = ini.Bool("Camera", "WidescreenHud", s.WidescreenHud);
+            s.Grass = (int)Math.Round(Clamp(ini.Num("Distance", "Grass", s.Grass), 60, 240));
+            s.Objects = Clamp(ini.Num("Distance", "Objects", s.Objects), 1, 2);
+            s.Detail = Clamp(ini.Num("Distance", "Detail", s.Detail), 1, 1.5);
+            s.SplitVertical = ini.Bool("SplitScreen", "Vertical", s.SplitVertical);
+            s.SplitThree = ini.Bool("SplitScreen", "ThreeColumns", s.SplitThree);
+            s.ArrowsTopRight = ini.Bool("SplitScreen", "ArrowsTopRight", s.ArrowsTopRight);
+            s.UnlockAll = ini.Bool("Gameplay", "UnlockAll", s.UnlockAll);
+            s.QuickRaceClass = (ini.Str("Gameplay", "QuickRaceClass", s.QuickRaceClass) ?? "random").ToLowerInvariant();
+            s.FinishBoxFix = ini.Bool("Fixes", "FinishBoxPerPlayer", s.FinishBoxFix);
+            return s;
+        }
+
+        public void Save(string path)
+        {
+            var b = new StringBuilder();
+            b.AppendLine("; CMR04 Rewind options. Edit with CMR04Rewind.exe or by hand; read at every game start.");
+            b.AppendLine();
+            b.AppendLine("[Display]");
+            b.AppendLine("; 0 = keep the resolution chosen in the game");
+            b.AppendLine("Width=" + Width);
+            b.AppendLine("Height=" + Height);
+            b.AppendLine();
+            b.AppendLine("[Camera]");
+            b.AppendLine("; vertical view to keep: original, 16:9, 16:10, 4:3 or an aspect ratio such as 1.6");
+            b.AppendLine("FieldOfView=" + FormatAspect(FovAspect));
+            b.AppendLine("WidescreenHud=" + (WidescreenHud ? 1 : 0));
+            b.AppendLine();
+            b.AppendLine("[Distance]");
+            b.AppendLine("; grass metres (60-240), objects and detail multipliers (1-2, 1-1.5); 60/1/1 = original");
+            b.AppendLine("Grass=" + Grass);
+            b.AppendLine("Objects=" + Objects.ToString("0.0#", Inv));
+            b.AppendLine("Detail=" + Detail.ToString("0.0#", Inv));
+            b.AppendLine();
+            b.AppendLine("[SplitScreen]");
+            b.AppendLine("Vertical=" + (SplitVertical ? 1 : 0));
+            b.AppendLine("ThreeColumns=" + (SplitThree ? 1 : 0));
+            b.AppendLine("ArrowsTopRight=" + (ArrowsTopRight ? 1 : 0));
+            b.AppendLine();
+            b.AppendLine("[Gameplay]");
+            b.AppendLine("UnlockAll=" + (UnlockAll ? 1 : 0));
+            b.AppendLine("; original, random, 4wd, 2wd, groupb, bonus");
+            b.AppendLine("QuickRaceClass=" + QuickRaceClass);
+            b.AppendLine();
+            b.AppendLine("[Fixes]");
+            b.AppendLine("FinishBoxPerPlayer=" + (FinishBoxFix ? 1 : 0));
+            File.WriteAllText(path, b.ToString(), new UTF8Encoding(false));
+        }
+
+        public static string FormatAspect(double a)
+        {
+            if (a <= 0) return "original";
+            if (Math.Abs(a - 16.0 / 9) < 0.001) return "16:9";
+            if (Math.Abs(a - 1.6) < 0.001) return "16:10";
+            if (Math.Abs(a - 4.0 / 3) < 0.001) return "4:3";
+            return a.ToString("0.0000", Inv);
+        }
+
+        public static double ParseAspect(string s, double def)
+        {
+            if (string.IsNullOrWhiteSpace(s)) return def;
+            s = s.Trim();
+            if (s.Equals("original", StringComparison.OrdinalIgnoreCase)) return 0;
+            int c = s.IndexOf(':');
+            double a, b;
+            if (c > 0 && double.TryParse(s.Substring(0, c), NumberStyles.Float, Inv, out a) &&
+                double.TryParse(s.Substring(c + 1), NumberStyles.Float, Inv, out b) && a > 0 && b > 0)
+                return a / b;
+            return double.TryParse(s.Replace(',', '.'), NumberStyles.Float, Inv, out a) && a >= 1 && a <= 4 ? a : def;
+        }
+
+        static double Clamp(double v, double lo, double hi) { return v < lo ? lo : v > hi ? hi : v; }
+    }
+
+    // Minimal INI reader: sections, key=value, ';' comments. Keys are case-insensitive.
+    class Ini
+    {
+        readonly Dictionary<string, string> values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        public static Ini Read(string path)
+        {
+            var ini = new Ini();
+            string section = "";
+            foreach (string raw in File.ReadAllLines(path))
+            {
+                string line = raw;
+                int sc = line.IndexOf(';');
+                if (sc >= 0) line = line.Substring(0, sc);
+                line = line.Trim();
+                if (line.Length == 0) continue;
+                if (line.StartsWith("[") && line.EndsWith("]")) { section = line.Substring(1, line.Length - 2).Trim(); continue; }
+                int eq = line.IndexOf('=');
+                if (eq > 0) ini.values[section + "/" + line.Substring(0, eq).Trim()] = line.Substring(eq + 1).Trim();
+            }
+            return ini;
+        }
+
+        public string Str(string sec, string key, string def)
+        {
+            string v;
+            return values.TryGetValue(sec + "/" + key, out v) ? v : def;
+        }
+
+        public int Int(string sec, string key, int def)
+        {
+            int v;
+            return int.TryParse(Str(sec, key, null), NumberStyles.Integer, CultureInfo.InvariantCulture, out v) ? v : def;
+        }
+
+        public double Num(string sec, string key, double def)
+        {
+            double v;
+            string s = Str(sec, key, null);
+            return s != null && double.TryParse(s.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out v) ? v : def;
+        }
+
+        public bool Bool(string sec, string key, bool def)
+        {
+            string s = Str(sec, key, null);
+            if (s == null) return def;
+            s = s.ToLowerInvariant();
+            return !(s == "0" || s == "false" || s == "off" || s == "no");
+        }
+    }
+}

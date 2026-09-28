@@ -53,6 +53,24 @@ bool Memory::parseHeaders(const uint8_t* img, size_t avail, std::string& err) {
 ProcessMemory::ProcessMemory(void* module) {
     std::string err;
     ok_ = module && parseHeaders(static_cast<const uint8_t*>(module), 0x1000, err);
+    if (ok_) {
+        auto base8 = static_cast<const uint8_t*>(module);
+        auto nt = reinterpret_cast<const IMAGE_NT_HEADERS32*>(base8 + reinterpret_cast<const IMAGE_DOS_HEADER*>(base8)->e_lfanew);
+        managed_ = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_COM_DESCRIPTOR].VirtualAddress != 0;
+    }
+}
+
+bool ProcessMemory::readable(uint32_t va, size_t n) const {
+    if (!view(va, n)) return false;
+    uintptr_t p = va, end = uintptr_t(va) + n;
+    while (p < end) {
+        MEMORY_BASIC_INFORMATION mbi;
+        if (!VirtualQuery(reinterpret_cast<void*>(p), &mbi, sizeof mbi) || mbi.State != MEM_COMMIT ||
+            (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) || mbi.Protect == 0)
+            return false;
+        p = uintptr_t(mbi.BaseAddress) + mbi.RegionSize;
+    }
+    return true;
 }
 
 const uint8_t* ProcessMemory::view(uint32_t va, size_t n) const {

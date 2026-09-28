@@ -30,6 +30,8 @@ public:
     virtual bool write(uint32_t va, const void* src, size_t n) = 0;
     // Zero-filled memory for code caves and relocated data; returns its virtual address or 0.
     virtual uint32_t alloc(size_t n, bool exec) = 0;
+    // True if the whole range can be read (checked before scanning a section).
+    virtual bool readable(uint32_t va, size_t n) const { return view(va, n) != nullptr; }
 
     bool read(uint32_t va, void* dst, size_t n) const;
     template <class T> T get(uint32_t va) const {
@@ -49,14 +51,18 @@ class ProcessMemory : public Memory {
 public:
     explicit ProcessMemory(void* module);
     bool valid() const { return ok_; }
+    // Managed (.NET) executables are never the game; the launcher loads this DLL too.
+    bool managed() const { return managed_; }
     const uint8_t* view(uint32_t va, size_t n) const override;
     bool write(uint32_t va, const void* src, size_t n) override;
     uint32_t alloc(size_t n, bool exec) override;
+    bool readable(uint32_t va, size_t n) const override;
 
 private:
     struct Block { uint32_t va, size; };
     std::vector<Block> blocks_;
     bool ok_ = false;
+    bool managed_ = false;
 };
 
 // An executable file laid out as the loader would map it; alloc() hands out addresses from a

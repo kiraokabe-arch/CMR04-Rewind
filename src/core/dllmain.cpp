@@ -51,7 +51,7 @@ void gameResolution(int& w, int& h) {
 void startInGame() {
     HMODULE game = GetModuleHandleW(nullptr);
     rw::ProcessMemory mem(game);
-    if (!mem.valid()) return;
+    if (!mem.valid() || mem.managed()) return;
     {
         // Only act inside Colin McRae Rally 04 (the launcher also loads this DLL to scan files).
         rw::Symbols probe(mem);
