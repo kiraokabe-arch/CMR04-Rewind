@@ -20,7 +20,7 @@ set "CORE=src\core\config.cpp src\core\log.cpp src\core\rewind.cpp src\core\engi
 set "CFLAGS=/nologo /std:c++17 /O2 /MT /W4 /WX /EHsc /utf-8 /DWIN32_LEAN_AND_MEAN /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS"
 
 echo [1/3] dinput8.dll
-cl %CFLAGS% /LD /Fo"out\obj\dll\\" %CORE% src\core\dllmain.cpp src\core\regshim.cpp /Fe"out\dinput8.dll" /link /DEF:src\core\dinput8.def /NOIMPLIB /NOEXP /MAP:out\dinput8.map advapi32.lib user32.lib >out\build-dll.log || ( type out\build-dll.log & goto :fail )
+cl %CFLAGS% /LD /Fo"out\obj\dll\\" %CORE% src\core\dllmain.cpp src\core\regshim.cpp src\core\display.cpp src\core\input\*.cpp /Fe"out\dinput8.dll" /link /DEF:src\core\dinput8.def /NOIMPLIB /NOEXP /MAP:out\dinput8.map advapi32.lib user32.lib dxguid.lib >out\build-dll.log || ( type out\build-dll.log & goto :fail )
 echo [2/3] RewindTest.exe
 cl %CFLAGS% /Fo"out\obj\test\\" %CORE% src\test\RewindTest.cpp /Fe"out\RewindTest.exe" advapi32.lib >out\build-test.log || ( type out\build-test.log & goto :fail )
 

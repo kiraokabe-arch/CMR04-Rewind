@@ -31,6 +31,8 @@ LONG WINAPI queryValueHook(HKEY key, LPCSTR name, LPDWORD reserved, LPDWORD type
     return ERROR_SUCCESS;
 }
 
+}  // namespace
+
 // Replaces one entry of a module's import address table; returns the previous function.
 void* patchImport(HMODULE module, const char* dll, const char* func, void* replacement) {
     auto base = reinterpret_cast<BYTE*>(module);
@@ -62,8 +64,6 @@ void* patchImport(HMODULE module, const char* dll, const char* func, void* repla
     }
     return nullptr;
 }
-
-}  // namespace
 
 bool installResolutionShim(void* gameModule, int width, int height) {
     if (width <= 0 || height <= 0) return false;

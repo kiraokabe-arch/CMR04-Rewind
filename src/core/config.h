@@ -6,9 +6,36 @@ namespace rw {
 // Quick Race car class: the game always passes 0 (4WD).
 enum QuickRaceClass { kQrOriginal = -2, kQrRandom = -1, kQr4wd = 0, kQr2wd = 1, kQrGroupB = 2, kQrBonus = 3 };
 
+// Xbox (XInput) controllers. The game only knows DirectInput, where Windows reports both
+// triggers on one shared axis (pressing both cancels out) and no vibration. With this option
+// the proxy hides those devices from the game and shows one virtual DirectInput gamepad per
+// connected XInput controller instead:
+//   left stick X/Y, right stick Rx/Ry, left trigger Z, right trigger Rz (separate axes),
+//   buttons A B X Y LB RB Back Start LS RS, d-pad as POV; vibration from the game's force
+//   feedback effects.
+struct InputConfig {
+    bool xinput = true;         // [Controller] XInput
+    int deadzone = 8;           // [Controller] Deadzone, % of the left stick travel
+    float steeringCurve = 1.0f; // [Controller] SteeringCurve, 1 = linear, up to 3 = finer near centre
+    int triggerDeadzone = 4;    // [Controller] TriggerDeadzone, %
+    // [Controller] TriggerRange: half = a released trigger sits at the centre of its axis and
+    // pressing it moves to one end (left trigger up, right trigger down, like Windows' shared
+    // trigger axis), which is what the game expects: it reads every axis as a deflection from the
+    // centre, and for a gamepad takes the accelerator from the lower half and the brake from the
+    // upper half. full = rest at the minimum (the controls menu then refuses the axes).
+    bool triggersFromCentre = true;
+    bool skipGameDeadzone = true;  // [Controller] SkipGameDeadzone: start past the game's own 24% deadzone
+    int vibration = 70;         // [Controller] Vibration, % (0 = off)
+    bool startPauses = true;    // [Controller] StartPauses: Start also acts as the Esc key
+};
+
+// [Display] Window
+enum class WindowMode { Fullscreen, Borderless, Windowed };
+
 // Options from CMR04Rewind.ini. Defaults are the recommended setup; vanilla() turns everything off.
 struct Config {
     int width = 0, height = 0;   // [Display] 0 = keep the resolution chosen in the game
+    WindowMode window = WindowMode::Fullscreen;  // [Display] Window: fullscreen, borderless or windowed
     float fovAspect = 1.6f;      // [Camera] FieldOfView: aspect whose vertical view is kept, 0 = original
     bool widescreenHud = true;   // [Camera] WidescreenHud
     bool narrowText = true;      // [Camera] NarrowText: squeeze text too (off with pre-narrowed font files)
@@ -19,8 +46,10 @@ struct Config {
     bool splitThree = true;      // [SplitScreen] ThreeColumns (needs Vertical)
     bool arrowsTopRight = true;  // [SplitScreen] ArrowsTopRight
     bool unlockAll = false;      // [Gameplay] UnlockAll
+    bool skipIntros = true;      // [Gameplay] SkipIntros: start at the title screen
     int quickRaceClass = kQrRandom;  // [Gameplay] QuickRaceClass
     bool fixFinishBox = true;    // [Fixes] FinishBoxPerPlayer
+    InputConfig input;           // [Controller]
     bool log = true;             // [Debug] Log
 
     static Config load(const std::wstring& iniPath);

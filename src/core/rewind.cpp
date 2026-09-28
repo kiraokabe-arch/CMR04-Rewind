@@ -27,7 +27,8 @@ RunResult run(Memory& mem, const Config& cfg, Log& log, int screenW, int screenH
     bool (*features[])(Context&) = {featureFov,           featureWidescreenHud,  featureWidescreenText, featureGrass,
                                     featureObjects,       featureDetail,         featureSplitVertical,
                                     featureSplitThree,    featureUnlockAll,      featureQuickRaceClass,
-                                    featureFinishBox};
+                                    featureFinishBox,     featureSkipIntros,
+                                    featureSeparatePedals};
     for (auto f : features) {
         if (f(ctx))
             ++r.applied;

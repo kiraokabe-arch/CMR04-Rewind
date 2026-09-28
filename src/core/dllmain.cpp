@@ -7,8 +7,10 @@
 #include <string>
 
 #include "config.h"
+#include "display.h"
 #include "engine/memory.h"
 #include "engine/symbols.h"
+#include "input/input.h"
 #include "log.h"
 #include "regshim.h"
 #include "rewind.h"
@@ -59,22 +61,31 @@ void startInGame() {
     }
     std::wstring dir = folderOf(game);
     rw::Config cfg = rw::Config::load(dir + L"CMR04Rewind.ini");
-    rw::Log log;
-    if (cfg.log) log.openFile(dir + L"CMR04Rewind.log");
-    char when[32];
-    time_t now = time(nullptr);
-    tm t;
-    localtime_s(&t, &now);
-    strftime(when, sizeof when, "%Y-%m-%d %H:%M:%S", &t);
-    log.line("CMR04 Rewind %s, %s", rw::kVersion, when);
-    int w = cfg.width, h = cfg.height;
-    if (!w) gameResolution(w, h);
-    rw::RunResult r = rw::run(mem, cfg, log, w, h);
-    if (r.compatible && cfg.width) {
-        bool ok = rw::installResolutionShim(game, cfg.width, cfg.height);
-        log.line("  %-22s %s (%dx%d)", "Resolution", ok ? "OK" : "SKIPPED: import not found", cfg.width, cfg.height);
+    {
+        rw::Log log;
+        if (cfg.log) log.openFile(dir + L"CMR04Rewind.log");
+        char when[32];
+        time_t now = time(nullptr);
+        tm t;
+        localtime_s(&t, &now);
+        strftime(when, sizeof when, "%Y-%m-%d %H:%M:%S", &t);
+        log.line("CMR04 Rewind %s, %s", rw::kVersion, when);
+        int w = cfg.width, h = cfg.height;
+        if (!w) gameResolution(w, h);
+        rw::RunResult r = rw::run(mem, cfg, log, w, h);
+        if (r.compatible && cfg.width) {
+            bool ok = rw::installResolutionShim(game, cfg.width, cfg.height);
+            log.line("  %-22s %s (%dx%d)", "Resolution", ok ? "OK" : "SKIPPED: import not found", cfg.width, cfg.height);
+        }
+        if (r.compatible && cfg.window != rw::WindowMode::Fullscreen) {
+            bool ok = rw::installWindowMode(game, cfg.window, w, h);
+            log.line("  %-22s %s (%s)", "Window", ok ? "OK" : "SKIPPED: import not found", rw::windowModeName(cfg.window));
+        }
+        log.line("  %-22s %s", "Controller", cfg.input.xinput ? "Xbox controllers as DirectInput gamepads" : "off");
+        log.line("Done: %d features applied, %d not applied.", r.applied, r.skipped);
     }
-    log.line("Done: %d features applied, %d not applied.", r.applied, r.skipped);
+    // after the log above is closed: the input layer appends to the same file
+    rw::setupInput(cfg.input, cfg.log ? dir + L"CMR04Rewind.log" : L"");
 }
 
 }  // namespace
@@ -92,7 +103,10 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID) {
 extern "C" HRESULT WINAPI Proxy_DirectInput8Create(HINSTANCE inst, DWORD version, REFIID iid, LPVOID* out, void* outer) {
     using Fn = HRESULT(WINAPI*)(HINSTANCE, DWORD, REFIID, LPVOID*, void*);
     auto f = reinterpret_cast<Fn>(realExport("DirectInput8Create"));
-    return f ? f(inst, version, iid, out, outer) : E_FAIL;
+    if (!f) return E_FAIL;
+    HRESULT hr = f(inst, version, iid, out, outer);
+    if (SUCCEEDED(hr) && !outer) rw::wrapDirectInput(iid, out);
+    return hr;
 }
 
 extern "C" HRESULT WINAPI Proxy_DllCanUnloadNow() {

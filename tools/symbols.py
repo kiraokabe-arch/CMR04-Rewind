@@ -91,4 +91,8 @@ SYMBOLS = [
     S('fn_is_stage_unlocked', 'Code', 0x50e3f0),
     S('fn_is_country_unlocked', 'Code', 0x50e670),
     S('fn_qr_cars', 'Code', 0x41f870),                      # random car per player from a class
+
+    # ---- controls ----
+    S('fn_ctl_record', 'Code', 0x41f1f0),                   # saved controls of (player, device)
+    S('fn_ctl_builder', 'Code', 0x4fb730),                  # saved controls -> per-player action table
 ]

@@ -61,3 +61,5 @@
 {"fn_is_stage_unlocked", "e8 ?? ?? ?? ?? 85 c0 75 0b 6a 02", 0, SigKind::Code, 0, 0x0050e3f0},
 {"fn_is_country_unlocked", "53 33 db e8 ?? ?? ?? ?? 85 c0 75 1d", 0, SigKind::Code, 0, 0x0050e670},
 {"fn_qr_cars", "a0 ?? ?? ?? ?? 55 33 ed", 0, SigKind::Code, 0, 0x0041f870},
+{"fn_ctl_record", "8b 44 24 04 8b 4c 24 08 8d 04 c0", 0, SigKind::Code, 0, 0x0041f1f0},
+{"fn_ctl_builder", "83 ec 08 53 55 8b 6c 24 14 56 8b f5", 0, SigKind::Code, 0, 0x004fb730},

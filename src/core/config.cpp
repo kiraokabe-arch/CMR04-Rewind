@@ -70,6 +70,11 @@ Config Config::load(const std::wstring& ini) {
     c.width = GetPrivateProfileIntW(L"Display", L"Width", 0, ini.c_str());
     c.height = GetPrivateProfileIntW(L"Display", L"Height", 0, ini.c_str());
     if (c.width < 320 || c.height < 200 || c.width > 16384 || c.height > 16384) c.width = c.height = 0;
+    {
+        std::wstring w = readString(ini, L"Display", L"Window");
+        if (_wcsicmp(w.c_str(), L"borderless") == 0) c.window = WindowMode::Borderless;
+        if (_wcsicmp(w.c_str(), L"windowed") == 0) c.window = WindowMode::Windowed;
+    }
     c.fovAspect = parseAspect(readString(ini, L"Camera", L"FieldOfView"), c.fovAspect);
     c.widescreenHud = readBool(ini, L"Camera", L"WidescreenHud", c.widescreenHud);
     c.narrowText = readBool(ini, L"Camera", L"NarrowText", c.narrowText);
@@ -80,8 +85,22 @@ Config Config::load(const std::wstring& ini) {
     c.splitThree = readBool(ini, L"SplitScreen", L"ThreeColumns", c.splitThree);
     c.arrowsTopRight = readBool(ini, L"SplitScreen", L"ArrowsTopRight", c.arrowsTopRight);
     c.unlockAll = readBool(ini, L"Gameplay", L"UnlockAll", c.unlockAll);
+    c.skipIntros = readBool(ini, L"Gameplay", L"SkipIntros", c.skipIntros);
     c.quickRaceClass = parseClass(readString(ini, L"Gameplay", L"QuickRaceClass"), c.quickRaceClass);
     c.fixFinishBox = readBool(ini, L"Fixes", L"FinishBoxPerPlayer", c.fixFinishBox);
+    InputConfig& in = c.input;
+    in.xinput = readBool(ini, L"Controller", L"XInput", in.xinput);
+    in.deadzone = int(readFloat(ini, L"Controller", L"Deadzone", float(in.deadzone), 0.0f, 40.0f) + 0.5f);
+    in.steeringCurve = readFloat(ini, L"Controller", L"SteeringCurve", in.steeringCurve, 1.0f, 3.0f);
+    in.triggerDeadzone = int(readFloat(ini, L"Controller", L"TriggerDeadzone", float(in.triggerDeadzone), 0.0f, 30.0f) + 0.5f);
+    {
+        std::wstring r = readString(ini, L"Controller", L"TriggerRange");
+        if (_wcsicmp(r.c_str(), L"full") == 0) in.triggersFromCentre = false;
+        if (_wcsicmp(r.c_str(), L"half") == 0) in.triggersFromCentre = true;
+    }
+    in.skipGameDeadzone = readBool(ini, L"Controller", L"SkipGameDeadzone", in.skipGameDeadzone);
+    in.vibration = int(readFloat(ini, L"Controller", L"Vibration", float(in.vibration), 0.0f, 100.0f) + 0.5f);
+    in.startPauses = readBool(ini, L"Controller", L"StartPauses", in.startPauses);
     c.log = readBool(ini, L"Debug", L"Log", c.log);
     return c;
 }
@@ -96,19 +115,24 @@ Config Config::vanilla() {
     c.detail = 1.0f;
     c.splitVertical = c.splitThree = c.arrowsTopRight = false;
     c.unlockAll = false;
+    c.skipIntros = false;
     c.quickRaceClass = kQrOriginal;
     c.fixFinishBox = false;
+    c.input.xinput = false;
+    c.input.startPauses = false;
     return c;
 }
 
 std::string Config::summary() const {
-    char b[512];
+    char b[768];
     snprintf(b, sizeof b,
-             "resolution %s%dx%d, fov aspect %.4g, widescreen HUD %d, narrow text %d, grass %.0f m, objects x%.2f, detail x%.2f, "
+             "resolution %s%dx%d %s, skip intros %d, fov aspect %.4g, widescreen HUD %d, narrow text %d, grass %.0f m, objects x%.2f, detail x%.2f, "
              "split vertical %d, three columns %d, arrows top-right %d, unlock all %d, quick race class %d, "
-             "finish box fix %d",
-             width ? "" : "(game) ", width, height, fovAspect, widescreenHud, narrowText, grass, objects, detail, splitVertical,
-             splitThree, arrowsTopRight, unlockAll, quickRaceClass, fixFinishBox);
+             "finish box fix %d, xinput %d (deadzone %d%%, curve %.2f, triggers %s, vibration %d%%, start pauses %d)",
+             width ? "" : "(game) ", width, height,
+             window == WindowMode::Borderless ? "borderless" : window == WindowMode::Windowed ? "windowed" : "fullscreen", skipIntros, fovAspect, widescreenHud, narrowText, grass, objects, detail, splitVertical,
+             splitThree, arrowsTopRight, unlockAll, quickRaceClass, fixFinishBox, input.xinput, input.deadzone,
+             double(input.steeringCurve), input.triggersFromCentre ? "half" : "full", input.vibration, input.startPauses);
     return b;
 }
 

@@ -6,7 +6,7 @@
 namespace rw {
 
 namespace {
-constexpr uint32_t kQrCars = 0x41f870;
+constexpr uint32_t kQrCars = 0x41f870, kCtlBuilder = 0x4fb730;
 }
 
 // The three unlock checks answer "unlocked" immediately. The save game is not modified.
@@ -90,6 +90,53 @@ bool featureFinishBox(Context& ctx) {
     if (!tx.emit(a, 256)) return tx.commit();
     tx.writeU32(entry, a.addr("WUPD"));
     tx.writeU32(entry + 4, a.addr("WDRW"));
+    return tx.commit();
+}
+
+// The boot sequence is a state machine: 1 loads the splash screens and goes to 6 (Codemasters
+// video), then 5 (NVIDIA video), 3 and 4 (GameSpy screens), 7 (legal text), 8 (title screen).
+// Starting at 8 skips everything before the title screen.
+bool featureSkipIntros(Context& ctx) {
+    if (!ctx.cfg.skipIntros) {
+        ctx.log.line("  %-22s off", "SkipIntros");
+        return false;
+    }
+    Tx tx(ctx, "SkipIntros");
+    uint32_t states = tx.sym("t_states");
+    if (tx.failed()) return tx.commit();
+    uint32_t boot = tx.mem().get<uint32_t>(states + 8);  // state 1 update
+    tx.writeHex(boot + 0x80, "6a 08", "6a 06 50 e8");      // push 6 -> push 8 (next state)
+    return tx.commit();
+}
+
+// Separate accelerator and brake axes on a gamepad. For a gamepad the game assumes both pedals
+// share one axis (Windows' shared trigger axis): it reads the accelerator from the lower half and
+// the brake from the upper half of "virtual control" 6, and binds both assigned elements to it,
+// so the brake element overwrites the accelerator. When the two are different elements, the
+// accelerator gets virtual control 4 instead: an analog control that is only used for steering
+// with buttons, so this is skipped when steering is set to buttons.
+bool featureSeparatePedals(Context& ctx) {
+    if (!ctx.cfg.input.xinput) {
+        ctx.log.line("  %-22s off", "SeparatePedals");
+        return false;
+    }
+    Tx tx(ctx, "SeparatePedals");
+    uint32_t builder = tx.sym("fn_ctl_builder"), record = tx.sym("fn_ctl_record");
+    uint32_t cave = tx.allocCode(64);
+    if (tx.failed()) return tx.commit();
+    // gamepad accelerator: cmp [esp+1Ch], ebx (element type); mov [esi+20h], 6 (virtual control)
+    uint32_t site = Tx::at(builder, kCtlBuilder, 0x4fb884);
+    tx.expect(Tx::at(builder, kCtlBuilder, 0x4fb880), "39 5c 24 1c c7 46 20 06 00 00 00 89 5e 08 75");
+    Asm a(cave);
+    a.hex("9c c7 46 20 06 00 00 00 50");        // pushfd (the caller tests flags next); original write; push eax
+    a.hex("66 8b 06 66 3b 46 2e").jshort(0x74, "KEEP");  // accelerator element == brake element
+    a.hex("66 83 f8 ff").jshort(0x74, "KEEP");         // no accelerator
+    a.hex("51 52 57 55").call(record).hex("5a 59");    // saved controls of (player ebp, device edi)
+    a.hex("f6 40 01 01").jshort(0x75, "KEEP");         // steering on buttons uses control 4
+    a.hex("c7 46 20 04 00 00 00");
+    a.label("KEEP").hex("58 9d c3");
+    if (!tx.emit(a, 64)) return tx.commit();
+    tx.hook(site, 7, 0xe8, cave);
     return tx.commit();
 }
 
