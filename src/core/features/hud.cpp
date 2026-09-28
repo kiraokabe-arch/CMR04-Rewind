@@ -14,35 +14,39 @@ namespace rw {
 
 namespace {
 
-enum class Rule { Size, Offset, Left, Right, BarEnd };
+enum class Rule { Size, Left, Right, BarEnd, Dial };
 struct Field {
     uint32_t off;
     int32_t original;
     Rule rule;
+    int32_t at21x9;  // Dial: value that looks right at s = 9/16 (64:27)
 };
 
 // Fields of the single-player layout that depend on the aspect ratio (others are heights,
-// vertical positions or already anchored correctly).
+// vertical positions or already anchored correctly). The speedometer items do not follow a
+// simple rule (text and sprites are anchored differently inside the dial), so they use a
+// placement tuned at 64:27, interpolated between 4:3 and that aspect: AuToMaNiAk005's
+// widescreen fix values, except the gear digit, re-tuned for the original fonts (42).
 const Field kMainLayout[] = {
-    {0x20, 90, Rule::Offset},  {0x2c, 62, Rule::Offset}, {0x34, 65, Rule::Offset}, {0x3c, 128, Rule::Size},  // needle, gear, info box
-    {0x44, 27, Rule::Offset},  {0x4c, 16, Rule::Size},   {0x54, 38, Rule::Offset}, {0x5c, 16, Rule::Size},   // LEDs
-    {0x64, 60, Rule::Offset},  {0x6c, -5, Rule::Offset}, {0x74, -3, Rule::Offset},                          // shift, speed, units
-    {0x7c, 54, Rule::Left},    {0x84, 82, Rule::Size},                                                      // time box
-    {0x8c, 503, Rule::Right},  {0x94, 82, Rule::Size},                                                      // split box
-    {0xa4, 586, Rule::BarEnd},                                                                              // progress bar end
-    {0xac, 54, Rule::Left},    {0xb4, 82, Rule::Size},                                                      // time caption
-    {0xbc, 503, Rule::Right},  {0xc4, 82, Rule::Size},                                                      // split caption
-    {0xdc, 514, Rule::Right},  {0xe4, 514, Rule::Right}, {0xec, 514, Rule::Right},                          // right column
+    {0x20, 90, Rule::Dial, 46},  {0x2c, 62, Rule::Dial, 42}, {0x34, 65, Rule::Dial, 36}, {0x3c, 128, Rule::Size, 0},  // needle, gear, info box
+    {0x44, 27, Rule::Dial, 15},  {0x4c, 16, Rule::Size, 0},  {0x54, 38, Rule::Dial, 22}, {0x5c, 16, Rule::Size, 0},   // LEDs
+    {0x64, 60, Rule::Dial, 60},  {0x6c, -5, Rule::Dial, -8}, {0x74, -3, Rule::Dial, -7},                              // shift, speed, units
+    {0x7c, 54, Rule::Left, 0},   {0x84, 82, Rule::Size, 0},                                                           // time box
+    {0x8c, 503, Rule::Right, 0}, {0x94, 82, Rule::Size, 0},                                                           // split box
+    {0xa4, 586, Rule::BarEnd, 0},                                                                                     // progress bar end
+    {0xac, 54, Rule::Left, 0},   {0xb4, 82, Rule::Size, 0},                                                           // time caption
+    {0xbc, 503, Rule::Right, 0}, {0xc4, 82, Rule::Size, 0},                                                           // split caption
+    {0xdc, 514, Rule::Right, 0}, {0xe4, 514, Rule::Right, 0}, {0xec, 514, Rule::Right, 0},                            // right column
 };
 
 int32_t apply(const Field& f, double s, double aspect) {
     double v = f.original;
     switch (f.rule) {
     case Rule::Size:
-    case Rule::Offset:
     case Rule::Left: v = v * s; break;
     case Rule::Right: v = 640.0 - (640.0 - v) * s; break;
     case Rule::BarEnd: v = 480.0 * aspect - (640.0 - v); break;
+    case Rule::Dial: v = v + (f.at21x9 - v) * (1.0 - s) / (1.0 - 9.0 / 16.0); break;
     }
     return int32_t(std::lround(v));
 }

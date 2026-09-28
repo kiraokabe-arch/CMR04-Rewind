@@ -35,14 +35,21 @@ bool featureWidescreenText(Context& ctx) {
     float fs = float(s);
     tx.mem().write(scale, &fs, 4);
 
-    uint32_t init = Tx::at(draw, kDraw, 0x50aff1), aligned = Tx::at(draw, kDraw, 0x50b03b);
-    uint32_t newline = Tx::at(draw, kDraw, 0x50b28a), newlineAligned = Tx::at(draw, kDraw, 0x50b2b5);
+    // Hooks start at branch targets or cover none: the byte after "pen = x - width" (0x50b03f,
+    // 0x50b2b9) is where unaligned text jumps, so the aligned hooks take the three instructions
+    // before it (mov ecx, [esp+40h]; sub ecx, eax; mov [esp+14h], ecx).
+    uint32_t init = Tx::at(draw, kDraw, 0x50aff1), aligned = Tx::at(draw, kDraw, 0x50b035);
+    uint32_t newline = Tx::at(draw, kDraw, 0x50b28a), newlineAligned = Tx::at(draw, kDraw, 0x50b2af);
     uint32_t quadEnd = Tx::at(glyph, kGlyph, 0x50af2e), widthEnd = Tx::at(width, kWidth, 0x50acfb);
     tx.expect(init, "89 4c 24 14 89 74 24 1c");
-    tx.expect(aligned, "89 4c 24 14 f6 c3 10");
+    tx.expect(aligned, "8b 4c 24 40 2b c8 89 4c 24 14 f6 c3 10");
     tx.expect(newline, "8b 4c 24 40 89 4c 24 14");
-    tx.expect(newlineAligned, "89 4c 24 14 8b 07");
+    tx.expect(newlineAligned, "8b 4c 24 40 2b c8 89 4c 24 14 8b 07");
     tx.expect(quadEnd, "c7 80 ?? ?? ?? ?? 00 00 00 00");
+    // characters whose uncompressed pen x reaches 640 are skipped; right-aligned text now starts
+    // further right, so that clip would cut its tail (the GPU clips what is really off screen)
+    uint32_t clip = Tx::at(draw, kDraw, 0x50b162);
+    tx.writeHex(clip, "66 3d ff 7f", "66 3d 80 02 7d");
     tx.expect(widthEnd, "0f bf 44 24 14 5f 5e 5d");
     // quad fields: x1 (fst [eax+x1]), x2 (fstp [eax+x2]), the field cleared where we hook
     uint32_t x1Site = Tx::at(glyph, kGlyph, 0x50aeef), x2Site = Tx::at(glyph, kGlyph, 0x50af0d);
@@ -55,9 +62,9 @@ bool featureWidescreenText(Context& ctx) {
     Asm a(cave);
     // the four places where the pen gets the x of a new line (called: [esp] = return address)
     a.label("INIT").hex("89 4c 24 18 89 74 24 20 89 0d").dd(lineStart).hex("c3");
-    a.label("ALIGNED").hex("89 4c 24 18 89 0d").dd(lineStart).hex("f6 c3 10 c3");
+    a.label("ALIGNED").hex("8b 4c 24 44 2b c8 89 4c 24 18 89 0d").dd(lineStart).hex("c3");
     a.label("NEWLINE").hex("8b 4c 24 44 89 4c 24 18 89 0d").dd(lineStart).hex("c3");
-    a.label("NEWLINE_ALIGNED").hex("89 4c 24 18 89 0d").dd(lineStart).hex("8b 07 c3");
+    a.label("NEWLINE_ALIGNED").hex("8b 4c 24 44 2b c8 89 4c 24 18 89 0d").dd(lineStart).hex("c3");
     // after a character quad is written (eax = quad offset): x = start + (x - start) * s
     a.label("QUAD").hex("c7 80").dd(cleared).dd(0);
     for (uint32_t f : {x1, x2})  // fld [eax+f]; fisub word [start]; fmul [s]; fiadd word [start]; fstp [eax+f]
@@ -68,9 +75,9 @@ bool featureWidescreenText(Context& ctx) {
     if (!tx.emit(a, 256)) return tx.commit();
 
     tx.hook(init, 8, 0xe8, a.addr("INIT"));
-    tx.hook(aligned, 7, 0xe8, a.addr("ALIGNED"));
+    tx.hook(aligned, 10, 0xe8, a.addr("ALIGNED"));
     tx.hook(newline, 8, 0xe8, a.addr("NEWLINE"));
-    tx.hook(newlineAligned, 6, 0xe8, a.addr("NEWLINE_ALIGNED"));
+    tx.hook(newlineAligned, 10, 0xe8, a.addr("NEWLINE_ALIGNED"));
     tx.hook(quadEnd, 10, 0xe8, a.addr("QUAD"));
     tx.hook(widthEnd, 5, 0xe8, a.addr("WIDTH"));
     if (tx.commit()) {
