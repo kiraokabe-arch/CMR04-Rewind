@@ -1,5 +1,7 @@
 #include "patch.h"
 
+#include <cstring>
+
 #include "scan.h"
 
 namespace rw {
@@ -58,6 +60,25 @@ void Tx::hook(uint32_t va, size_t n, uint8_t opcode, uint32_t target, const char
     std::vector<uint8_t> b = relJump(opcode, va, target);
     b.resize(n, 0x90);
     write(va, b, expectPattern);
+}
+
+void Tx::replaceDword(uint32_t va, size_t len, uint32_t oldValue, uint32_t newValue) {
+    const uint8_t* p = va ? ctx_.mem.view(va, len) : nullptr;
+    if (!p) {
+        fail("instruction not mapped");
+        return;
+    }
+    for (size_t k = 1; k + 4 <= len; ++k) {
+        uint32_t v;
+        std::memcpy(&v, p + k, 4);
+        if (v == oldValue) {
+            write(va + uint32_t(k), dword(newValue));
+            return;
+        }
+    }
+    char where[64];
+    snprintf(where, sizeof where, "value %08x not found at %08x", oldValue, va);
+    fail(where);
 }
 
 uint32_t Tx::allocData(size_t n) {

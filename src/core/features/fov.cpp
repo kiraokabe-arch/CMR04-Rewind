@@ -41,6 +41,7 @@ bool featureFov(Context& ctx) {
     tx.writeFloat(alt, mainFov);
     for (int i = 0; i < 4; ++i) tx.writeFloat(player + 4 * i, playerFov);
     if (tx.commit()) {
+        if (factor > 1.0) ctx.fovAspect = ctx.cfg.fovAspect;
         ctx.log.line("  %-22s %.1f deg horizontal (was 78.8), %dx%d, keeps the vertical view of %.3f:1", "", mainFov * 57.29578f,
                      ctx.screenW, ctx.screenH, ctx.cfg.fovAspect);
         return true;

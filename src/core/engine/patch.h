@@ -18,6 +18,9 @@ struct Context {
     const Config& cfg;
     Log& log;
     int screenW = 0, screenH = 0;  // resolution the game will use (0 if unknown)
+    // Set by features for the ones that depend on them.
+    double fovAspect = 0.0;        // aspect whose vertical view the camera keeps (0 = unchanged)
+    bool splitVertical = false;    // 2-player vertical split applied
 };
 
 // All-or-nothing set of changes for one feature. Lookups and byte checks happen while the
@@ -40,6 +43,12 @@ public:
     void writeFloat(uint32_t va, float v, const char* expectPattern = nullptr);
     // Replaces n bytes at va with a jmp/call to target, padding with NOPs.
     void hook(uint32_t va, size_t n, uint8_t opcode, uint32_t target, const char* expectPattern = nullptr);
+    // Replaces the 32-bit field equal to oldValue inside the instruction at va (first len bytes).
+    void replaceDword(uint32_t va, size_t len, uint32_t oldValue, uint32_t newValue);
+    // Site at the same distance from anchor as refSite from refAnchor in the reference build.
+    static uint32_t at(uint32_t anchor, uint32_t refAnchor, uint32_t refSite) {
+        return anchor ? anchor + (refSite - refAnchor) : 0;
+    }
 
     // Memory owned by Rewind (zero-filled); written immediately, harmless if the feature fails.
     uint32_t allocData(size_t n);
