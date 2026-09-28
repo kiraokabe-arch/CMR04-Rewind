@@ -1,0 +1,152 @@
+// CMR04 Rewind core: a dinput8.dll proxy. Windows loads it from the game folder because
+// cmr4.exe imports DINPUT8.dll; it forwards DirectInput to the system DLL and, inside the game,
+// applies the options of CMR04Rewind.ini before the game code starts.
+#include <windows.h>
+
+#include <ctime>
+#include <string>
+
+#include "config.h"
+#include "engine/memory.h"
+#include "engine/symbols.h"
+#include "log.h"
+#include "regshim.h"
+#include "rewind.h"
+
+namespace {
+
+HMODULE g_real = nullptr;
+
+FARPROC realExport(const char* name) {
+    if (!g_real) {
+        wchar_t path[MAX_PATH];
+        UINT n = GetSystemDirectoryW(path, MAX_PATH);
+        if (n == 0 || n > MAX_PATH - 16) return nullptr;
+        wcscat_s(path, L"\\dinput8.dll");
+        g_real = LoadLibraryW(path);
+    }
+    return g_real ? GetProcAddress(g_real, name) : nullptr;
+}
+
+std::wstring folderOf(HMODULE module) {
+    wchar_t path[MAX_PATH] = {};
+    GetModuleFileNameW(module, path, MAX_PATH);
+    std::wstring s(path);
+    size_t slash = s.find_last_of(L"\\/");
+    return slash == std::wstring::npos ? L"" : s.substr(0, slash + 1);
+}
+
+// Resolution saved by the game (the 32-bit, virtualised view the game itself sees).
+void gameResolution(int& w, int& h) {
+    HKEY key;
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SOFTWARE\\Codemasters\\Colin McRae Rally 04", 0, KEY_READ, &key) != ERROR_SUCCESS)
+        return;
+    DWORD v, size = sizeof v;
+    if (RegQueryValueExA(key, "WIDTH", nullptr, nullptr, reinterpret_cast<BYTE*>(&v), &size) == ERROR_SUCCESS) w = int(v);
+    size = sizeof v;
+    if (RegQueryValueExA(key, "HEIGHT", nullptr, nullptr, reinterpret_cast<BYTE*>(&v), &size) == ERROR_SUCCESS) h = int(v);
+    RegCloseKey(key);
+}
+
+void startInGame() {
+    HMODULE game = GetModuleHandleW(nullptr);
+    rw::ProcessMemory mem(game);
+    if (!mem.valid()) return;
+    {
+        // Only act inside Colin McRae Rally 04 (the launcher also loads this DLL to scan files).
+        rw::Symbols probe(mem);
+        if (!probe.get("site_fov_imm_a") || !probe.get("g_fov_table")) return;
+    }
+    std::wstring dir = folderOf(game);
+    rw::Config cfg = rw::Config::load(dir + L"CMR04Rewind.ini");
+    rw::Log log;
+    if (cfg.log) log.openFile(dir + L"CMR04Rewind.log");
+    char when[32];
+    time_t now = time(nullptr);
+    tm t;
+    localtime_s(&t, &now);
+    strftime(when, sizeof when, "%Y-%m-%d %H:%M:%S", &t);
+    log.line("CMR04 Rewind %s, %s", rw::kVersion, when);
+    int w = cfg.width, h = cfg.height;
+    if (!w) gameResolution(w, h);
+    rw::RunResult r = rw::run(mem, cfg, log, w, h);
+    if (r.compatible && cfg.width) {
+        bool ok = rw::installResolutionShim(game, cfg.width, cfg.height);
+        log.line("  %-22s %s (%dx%d)", "Resolution", ok ? "OK" : "SKIPPED: import not found", cfg.width, cfg.height);
+    }
+    log.line("Done: %d features applied, %d not applied.", r.applied, r.skipped);
+}
+
+}  // namespace
+
+BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID) {
+    if (reason == DLL_PROCESS_ATTACH) {
+        DisableThreadLibraryCalls(self);
+        startInGame();
+    }
+    return TRUE;
+}
+
+// ---- DirectInput forwarders ----
+
+extern "C" HRESULT WINAPI Proxy_DirectInput8Create(HINSTANCE inst, DWORD version, REFIID iid, LPVOID* out, void* outer) {
+    using Fn = HRESULT(WINAPI*)(HINSTANCE, DWORD, REFIID, LPVOID*, void*);
+    auto f = reinterpret_cast<Fn>(realExport("DirectInput8Create"));
+    return f ? f(inst, version, iid, out, outer) : E_FAIL;
+}
+
+extern "C" HRESULT WINAPI Proxy_DllCanUnloadNow() {
+    using Fn = HRESULT(WINAPI*)();
+    auto f = reinterpret_cast<Fn>(realExport("DllCanUnloadNow"));
+    return f ? f() : S_FALSE;
+}
+
+extern "C" HRESULT WINAPI Proxy_DllGetClassObject(REFCLSID clsid, REFIID iid, LPVOID* out) {
+    using Fn = HRESULT(WINAPI*)(REFCLSID, REFIID, LPVOID*);
+    auto f = reinterpret_cast<Fn>(realExport("DllGetClassObject"));
+    return f ? f(clsid, iid, out) : CLASS_E_CLASSNOTAVAILABLE;
+}
+
+extern "C" HRESULT WINAPI Proxy_DllRegisterServer() {
+    using Fn = HRESULT(WINAPI*)();
+    auto f = reinterpret_cast<Fn>(realExport("DllRegisterServer"));
+    return f ? f() : E_FAIL;
+}
+
+extern "C" HRESULT WINAPI Proxy_DllUnregisterServer() {
+    using Fn = HRESULT(WINAPI*)();
+    auto f = reinterpret_cast<Fn>(realExport("DllUnregisterServer"));
+    return f ? f() : E_FAIL;
+}
+
+extern "C" const void* WINAPI Proxy_GetdfDIJoystick() {
+    using Fn = const void*(WINAPI*)();
+    auto f = reinterpret_cast<Fn>(realExport("GetdfDIJoystick"));
+    return f ? f() : nullptr;
+}
+
+// ---- used by the launcher: dry run on an executable file ----
+
+// Applies the options of iniPath (or the defaults if null) to a copy of exePath in memory and
+// writes the log to out. Returns the number of features that would be applied, or -1 if the
+// file is not a compatible executable.
+extern "C" int WINAPI RewindScanFile(const wchar_t* exePath, const wchar_t* iniPath, int width, int height, char* out,
+                                     int outSize) {
+    std::string text;
+    rw::Log log;
+    log.toString(&text);
+    rw::FileImage img;
+    std::string err;
+    int result = -1;
+    if (!img.load(exePath, err)) {
+        log.line("Cannot read the executable: %s", err.c_str());
+    } else {
+        rw::Config cfg = iniPath && *iniPath ? rw::Config::load(iniPath) : rw::Config();
+        rw::RunResult r = rw::run(img, cfg, log, width, height);
+        result = r.compatible ? r.applied : -1;
+    }
+    if (out && outSize > 0) {
+        strncpy_s(out, size_t(outSize), text.c_str(), _TRUNCATE);
+    }
+    return result;
+}
