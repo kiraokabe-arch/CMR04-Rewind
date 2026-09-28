@@ -24,7 +24,7 @@ RunResult run(Memory& mem, const Config& cfg, Log& log, int screenW, int screenH
     log.line("Options: %s", cfg.summary().c_str());
     log.line("Features:");
     Context ctx{mem, syms, cfg, log, screenW, screenH};
-    bool (*features[])(Context&) = {featureFov,           featureWidescreenHud,  featureGrass,
+    bool (*features[])(Context&) = {featureFov,           featureWidescreenHud,  featureWidescreenText, featureGrass,
                                     featureObjects,       featureDetail,         featureSplitVertical,
                                     featureSplitThree,    featureUnlockAll,      featureQuickRaceClass,
                                     featureFinishBox};

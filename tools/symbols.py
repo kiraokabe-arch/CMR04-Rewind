@@ -41,6 +41,9 @@ SYMBOLS = [
     S('t_layout_main', 'Abs32', 0x597120, at=0x48b14e),     # single-player HUD layouts, 0xf4 each
     S('t_layout_mp', 'Abs32', 0x597400, at=0x48b154),       # multiplayer HUD layouts, 0xa8 each
     S('fn_osd_init', 'Code', 0x48b0e0),                     # OSD_Main_Initialise: picks the layouts
+    S('fn_text_draw', 'Code', 0x50af70),                    # draws a string (pen in 640-wide units)
+    S('fn_text_width', 'Code', 0x50ab50),                   # width of a string
+    S('fn_glyph_add', 'Code', 0x50adb0),                    # queues one character quad
 
     # ---- draw distances ----
     S('fn_grass', 'Code', 0x4b3b40),                        # grass placement and drawing

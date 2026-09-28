@@ -22,7 +22,7 @@ namespace Rewind
         Label status, resHint, dxvkStatus, fovResult, grassLbl, objLbl, detailLbl;
         ComboBox resCombo, anisoCombo, fpsCombo, fovCombo, qrCombo;
         Button dxvkButton, installBtn, uninstallBtn, playBtn;
-        CheckBox hudCheck, splitV, split3, arrows, unlock, finish;
+        CheckBox hudCheck, textCheck, splitV, split3, arrows, unlock, finish;
         TrackBar grassBar, objBar, detailBar;
         TabControl tabs;
 
@@ -171,6 +171,8 @@ namespace Rewind
             fovResult.ForeColor = SystemColors.GrayText;
             hudCheck = Add(t, new CheckBox { Text = T.S("hud"), AutoSize = true }, 12, 100);
             hudCheck.CheckedChanged += Changed;
+            textCheck = Add(t, new CheckBox { Text = T.S("narrowText"), AutoSize = true }, 32, 128);
+            textCheck.CheckedChanged += Changed;
         }
 
         void BuildDistanceTab(TabPage t)
@@ -264,6 +266,7 @@ namespace Rewind
             if (fi < 0) { fovCombo.Items.Add(string.Format(CultureInfo.InvariantCulture, "{0:0.000}:1", s.FovAspect)); fi = fovCombo.Items.Count - 1; }
             fovCombo.SelectedIndex = fi;
             hudCheck.Checked = s.WidescreenHud;
+            textCheck.Checked = s.NarrowText;
             grassBar.Value = Math.Max(6, Math.Min(24, s.Grass / 10));
             objBar.Value = (int)Math.Round(s.Objects * 10);
             detailBar.Value = (int)Math.Round(s.Detail * 20);
@@ -286,6 +289,7 @@ namespace Rewind
             else if (resCombo.SelectedIndex == 0) { s.Width = s.Height = 0; }
             if (fovCombo.SelectedIndex >= 0 && fovCombo.SelectedIndex < FovChoices.Length) s.FovAspect = FovChoices[fovCombo.SelectedIndex];
             s.WidescreenHud = hudCheck.Checked;
+            s.NarrowText = textCheck.Checked;
             s.Grass = grassBar.Value * 10;
             s.Objects = objBar.Value / 10.0;
             s.Detail = detailBar.Value / 20.0;
@@ -312,6 +316,7 @@ namespace Rewind
             objLbl.Text = T.F("objects", s.Objects);
             detailLbl.Text = T.F("detail", s.Detail);
             split3.Enabled = splitV.Checked;
+            textCheck.Enabled = hudCheck.Checked;
         }
 
         void ApplyPreset(string key)

@@ -12,6 +12,7 @@ namespace Rewind
         public int Width, Height;            // 0 = keep the resolution chosen in the game
         public double FovAspect = 1.6;       // aspect whose vertical view is kept, 0 = original
         public bool WidescreenHud = true;
+        public bool NarrowText = true;       // squeeze text too; off with pre-narrowed font files
         public int Grass = 240;              // metres, 60 = original
         public double Objects = 2.0;         // 1 = original
         public double Detail = 1.5;          // 1 = original
@@ -63,6 +64,7 @@ namespace Rewind
             s.Height = ini.Int("Display", "Height", 0);
             s.FovAspect = ParseAspect(ini.Str("Camera", "FieldOfView", null), s.FovAspect);
             s.WidescreenHud = ini.Bool("Camera", "WidescreenHud", s.WidescreenHud);
+            s.NarrowText = ini.Bool("Camera", "NarrowText", s.NarrowText);
             s.Grass = (int)Math.Round(Clamp(ini.Num("Distance", "Grass", s.Grass), 60, 240));
             s.Objects = Clamp(ini.Num("Distance", "Objects", s.Objects), 1, 2);
             s.Detail = Clamp(ini.Num("Distance", "Detail", s.Detail), 1, 1.5);
@@ -89,6 +91,8 @@ namespace Rewind
             b.AppendLine("; vertical view to keep: original, 16:9, 16:10, 4:3 or an aspect ratio such as 1.6");
             b.AppendLine("FieldOfView=" + FormatAspect(FovAspect));
             b.AppendLine("WidescreenHud=" + (WidescreenHud ? 1 : 0));
+            b.AppendLine("; squeeze text as well (turn off if you use narrowed font files from another widescreen patch)");
+            b.AppendLine("NarrowText=" + (NarrowText ? 1 : 0));
             b.AppendLine();
             b.AppendLine("[Distance]");
             b.AppendLine("; grass metres (60-240), objects and detail multipliers (1-2, 1-1.5); 60/1/1 = original");

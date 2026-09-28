@@ -72,6 +72,7 @@ Config Config::load(const std::wstring& ini) {
     if (c.width < 320 || c.height < 200 || c.width > 16384 || c.height > 16384) c.width = c.height = 0;
     c.fovAspect = parseAspect(readString(ini, L"Camera", L"FieldOfView"), c.fovAspect);
     c.widescreenHud = readBool(ini, L"Camera", L"WidescreenHud", c.widescreenHud);
+    c.narrowText = readBool(ini, L"Camera", L"NarrowText", c.narrowText);
     c.grass = readFloat(ini, L"Distance", L"Grass", c.grass, 60.0f, 240.0f);
     c.objects = readFloat(ini, L"Distance", L"Objects", c.objects, 1.0f, 2.0f);
     c.detail = readFloat(ini, L"Distance", L"Detail", c.detail, 1.0f, 1.5f);
@@ -89,6 +90,7 @@ Config Config::vanilla() {
     Config c;
     c.fovAspect = 0.0f;
     c.widescreenHud = false;
+    c.narrowText = false;
     c.grass = 60.0f;
     c.objects = 1.0f;
     c.detail = 1.0f;
@@ -102,10 +104,10 @@ Config Config::vanilla() {
 std::string Config::summary() const {
     char b[512];
     snprintf(b, sizeof b,
-             "resolution %s%dx%d, fov aspect %.4g, widescreen HUD %d, grass %.0f m, objects x%.2f, detail x%.2f, "
+             "resolution %s%dx%d, fov aspect %.4g, widescreen HUD %d, narrow text %d, grass %.0f m, objects x%.2f, detail x%.2f, "
              "split vertical %d, three columns %d, arrows top-right %d, unlock all %d, quick race class %d, "
              "finish box fix %d",
-             width ? "" : "(game) ", width, height, fovAspect, widescreenHud, grass, objects, detail, splitVertical,
+             width ? "" : "(game) ", width, height, fovAspect, widescreenHud, narrowText, grass, objects, detail, splitVertical,
              splitThree, arrowsTopRight, unlockAll, quickRaceClass, fixFinishBox);
     return b;
 }

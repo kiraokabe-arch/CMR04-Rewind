@@ -48,6 +48,7 @@ namespace Rewind
             { "fovFull", new[] { "Vista verticale come in 4:3 (la più ampia)", "Vertical view like 4:3 (widest)" } },
             { "fovResult", new[] { "Con {0}x{1}: {2:0.0}° orizzontali (originale {3:0.0}°)", "At {0}x{1}: {2:0.0}° horizontal (original {3:0.0}°)" } },
             { "hud", new[] { "HUD widescreen (tachimetro e riquadri nelle giuste proporzioni)", "Widescreen HUD (speedometer and boxes in the right proportions)" } },
+            { "narrowText", new[] { "Restringi anche il testo (disattiva se usi i font modificati di un altro Widescreen Fix)", "Squeeze text too (turn off if you use modified fonts from another widescreen fix)" } },
             { "grass", new[] { "Erba: {0} m (originale 60)", "Grass: {0} m (original 60)" } },
             { "objects", new[] { "Alberi e oggetti: {0:0.0}× più lontano", "Trees and objects: {0:0.0}× farther" } },
             { "detail", new[] { "Dettaglio alto: {0:0.00}× più lontano", "High detail: {0:0.00}× farther" } },

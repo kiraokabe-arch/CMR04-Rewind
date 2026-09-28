@@ -9,6 +9,7 @@ struct Context;
 // features use the field of view actually applied, three columns build on the vertical split.
 bool featureFov(Context& ctx);
 bool featureWidescreenHud(Context& ctx);
+bool featureWidescreenText(Context& ctx);
 bool featureGrass(Context& ctx);
 bool featureObjects(Context& ctx);
 bool featureDetail(Context& ctx);
