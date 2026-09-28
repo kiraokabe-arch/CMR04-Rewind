@@ -27,6 +27,11 @@ namespace Rewind
         public int Deadzone = 8, TriggerDeadzone = 4, Vibration = 50;
         public double SteeringCurve = 1.0;
         public string TriggerRange = "half";
+        // [Camera] chase camera and per-view field of view, [HUD]
+        public double ChaseDistance = 1.0, ChaseHeight = 1.0;
+        public int FovChase, FovCockpit, FovBumper;
+        public bool HudSpeedo = true, HudTime = true, HudBar = true, HudNotes = true;
+        public string HudKey = "F7";
 
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
@@ -92,6 +97,16 @@ namespace Rewind
             s.SkipGameDeadzone = ini.Bool("Controller", "SkipGameDeadzone", s.SkipGameDeadzone);
             s.Vibration = (int)Math.Round(Clamp(ini.Num("Controller", "Vibration", s.Vibration), 0, 100));
             s.StartPauses = ini.Bool("Controller", "StartPauses", s.StartPauses);
+            s.ChaseDistance = Clamp(ini.Num("Camera", "ChaseDistance", s.ChaseDistance), 0.6, 2);
+            s.ChaseHeight = Clamp(ini.Num("Camera", "ChaseHeight", s.ChaseHeight), 0.5, 2.5);
+            s.FovChase = (int)Math.Round(Clamp(ini.Num("Camera", "FovChase", s.FovChase), -20, 30));
+            s.FovCockpit = (int)Math.Round(Clamp(ini.Num("Camera", "FovCockpit", s.FovCockpit), -20, 30));
+            s.FovBumper = (int)Math.Round(Clamp(ini.Num("Camera", "FovBumper", s.FovBumper), -20, 30));
+            s.HudSpeedo = ini.Bool("HUD", "Speedometer", s.HudSpeedo);
+            s.HudTime = ini.Bool("HUD", "TimeBox", s.HudTime);
+            s.HudBar = ini.Bool("HUD", "ProgressBar", s.HudBar);
+            s.HudNotes = ini.Bool("HUD", "PaceNotes", s.HudNotes);
+            s.HudKey = (ini.Str("HUD", "HideKey", s.HudKey) ?? "F7").ToUpperInvariant();
             return s;
         }
 
@@ -113,6 +128,13 @@ namespace Rewind
             b.AppendLine("WidescreenHud=" + (WidescreenHud ? 1 : 0));
             b.AppendLine("; squeeze text as well (turn off if you use narrowed font files from another widescreen patch)");
             b.AppendLine("NarrowText=" + (NarrowText ? 1 : 0));
+            b.AppendLine("; chase camera distance (0.6-2) and height (0.5-2.5) multipliers, 1 = original");
+            b.AppendLine("ChaseDistance=" + ChaseDistance.ToString("0.0#", Inv));
+            b.AppendLine("ChaseHeight=" + ChaseHeight.ToString("0.0#", Inv));
+            b.AppendLine("; degrees added to the field of view of each view (-20 to 30)");
+            b.AppendLine("FovChase=" + FovChase);
+            b.AppendLine("FovCockpit=" + FovCockpit);
+            b.AppendLine("FovBumper=" + FovBumper);
             b.AppendLine();
             b.AppendLine("[Distance]");
             b.AppendLine("; grass metres (60-240), objects and detail multipliers (1-2, 1-1.5); 60/1/1 = original");
@@ -131,6 +153,14 @@ namespace Rewind
             b.AppendLine("QuickRaceClass=" + QuickRaceClass);
             b.AppendLine("; start at the title screen (no logo videos and legal screens)");
             b.AppendLine("SkipIntros=" + (SkipIntros ? 1 : 0));
+            b.AppendLine();
+            b.AppendLine("[HUD]");
+            b.AppendLine("Speedometer=" + (HudSpeedo ? 1 : 0));
+            b.AppendLine("TimeBox=" + (HudTime ? 1 : 0));
+            b.AppendLine("ProgressBar=" + (HudBar ? 1 : 0));
+            b.AppendLine("PaceNotes=" + (HudNotes ? 1 : 0));
+            b.AppendLine("; key that hides and shows the whole HUD in a race: F1-F12 or none");
+            b.AppendLine("HideKey=" + HudKey);
             b.AppendLine();
             b.AppendLine("[Fixes]");
             b.AppendLine("FinishBoxPerPlayer=" + (FinishBoxFix ? 1 : 0));

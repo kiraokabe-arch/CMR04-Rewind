@@ -22,6 +22,7 @@ HWND g_window = nullptr;
 using CreateWindowExA_t = HWND(WINAPI*)(DWORD, LPCSTR, LPCSTR, DWORD, int, int, int, int, HWND, HMENU, HINSTANCE, LPVOID);
 using SetWindowLongA_t = LONG(WINAPI*)(HWND, int, LONG);
 using SetWindowPos_t = BOOL(WINAPI*)(HWND, HWND, int, int, int, int, UINT);
+using ShowWindow_t = BOOL(WINAPI*)(HWND, int);
 using Direct3DCreate9_t = IDirect3D9*(WINAPI*)(UINT);
 using CreateDevice_t = HRESULT(STDMETHODCALLTYPE*)(IDirect3D9*, UINT, D3DDEVTYPE, HWND, DWORD, D3DPRESENT_PARAMETERS*,
                                                    IDirect3DDevice9**);
@@ -30,6 +31,7 @@ using Reset_t = HRESULT(STDMETHODCALLTYPE*)(IDirect3DDevice9*, D3DPRESENT_PARAME
 CreateWindowExA_t g_createWindow = nullptr;
 SetWindowLongA_t g_setWindowLong = nullptr;
 SetWindowPos_t g_setWindowPos = nullptr;
+ShowWindow_t g_showWindow = nullptr;
 Direct3DCreate9_t g_create9 = nullptr;
 CreateDevice_t g_createDevice = nullptr;
 Reset_t g_reset = nullptr;
@@ -56,13 +58,6 @@ RECT windowRect(HWND near_) {
     if (x < work.left) x = work.left;
     if (y < work.top) y = work.top;
     return {x, y, x + w, y + h};
-}
-
-void placeWindow(HWND wnd) {
-    RECT r = windowRect(wnd);
-    g_setWindowLong(wnd, GWL_STYLE, LONG(windowStyle()));
-    g_setWindowLong(wnd, GWL_EXSTYLE, GetWindowLongA(wnd, GWL_EXSTYLE) & ~WS_EX_TOPMOST);
-    g_setWindowPos(wnd, HWND_NOTOPMOST, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
 }
 
 HWND WINAPI createWindowHook(DWORD ex, LPCSTR cls, LPCSTR title, DWORD style, int x, int y, int w, int h, HWND parent,
@@ -99,19 +94,37 @@ BOOL WINAPI setWindowPosHook(HWND wnd, HWND after, int x, int y, int w, int h, U
     return g_setWindowPos(wnd, after, x, y, w, h, flags);
 }
 
-void makeWindowed(D3DPRESENT_PARAMETERS* pp, HWND wnd) {
-    if (!pp) return;
-    pp->Windowed = TRUE;
-    pp->FullScreen_RefreshRateInHz = 0;
-    if (pp->BackBufferWidth) g_w = int(pp->BackBufferWidth);
-    if (pp->BackBufferHeight) g_h = int(pp->BackBufferHeight);
-    HWND w = pp->hDeviceWindow ? pp->hDeviceWindow : wnd;
-    if (w && w == g_window) placeWindow(w);
+// The game shows its window maximized, which would make a window as large as the screen.
+BOOL WINAPI showWindowHook(HWND wnd, int cmd) {
+    if (wnd && wnd == g_window && cmd == SW_MAXIMIZE) cmd = SW_SHOWNORMAL;
+    return g_showWindow(wnd, cmd);
+}
+
+// Direct3D gets a windowed copy of the presentation parameters; the game keeps its own (it reads
+// them back later and must go on seeing the fullscreen setup it asked for). The window already
+// has its style and size from CreateWindowExA: moving it here would send the game a WM_SIZE in
+// the middle of a reset, and the game answers WM_SIZE by setting the display mode again.
+D3DPRESENT_PARAMETERS windowed(const D3DPRESENT_PARAMETERS& pp) {
+    D3DPRESENT_PARAMETERS w = pp;
+    w.Windowed = TRUE;
+    w.FullScreen_RefreshRateInHz = 0;
+    return w;
+}
+
+// Sizes Direct3D chose for zero width/height go back to the game, as they would without Rewind.
+void copyBack(const D3DPRESENT_PARAMETERS& w, D3DPRESENT_PARAMETERS* pp) {
+    pp->BackBufferWidth = w.BackBufferWidth;
+    pp->BackBufferHeight = w.BackBufferHeight;
+    if (pp->BackBufferFormat == D3DFMT_UNKNOWN) pp->BackBufferFormat = w.BackBufferFormat;
+    pp->BackBufferCount = w.BackBufferCount;
 }
 
 HRESULT STDMETHODCALLTYPE resetHook(IDirect3DDevice9* dev, D3DPRESENT_PARAMETERS* pp) {
-    makeWindowed(pp, g_window);
-    return g_reset(dev, pp);
+    if (!pp) return g_reset(dev, pp);
+    D3DPRESENT_PARAMETERS w = windowed(*pp);
+    HRESULT hr = g_reset(dev, &w);
+    copyBack(w, pp);
+    return hr;
 }
 
 void hookVtable(void* object, int slot, void* hook, void** original) {
@@ -127,8 +140,10 @@ void hookVtable(void* object, int slot, void* hook, void** original) {
 HRESULT STDMETHODCALLTYPE createDeviceHook(IDirect3D9* d3d, UINT adapter, D3DDEVTYPE type, HWND focus, DWORD flags,
                                            D3DPRESENT_PARAMETERS* pp, IDirect3DDevice9** out) {
     if (!g_window && focus) g_window = focus;
-    makeWindowed(pp, focus);
-    HRESULT hr = g_createDevice(d3d, adapter, type, focus, flags, pp, out);
+    if (!pp) return g_createDevice(d3d, adapter, type, focus, flags, pp, out);
+    D3DPRESENT_PARAMETERS w = windowed(*pp);
+    HRESULT hr = g_createDevice(d3d, adapter, type, focus, flags, &w, out);
+    copyBack(w, pp);
     if (SUCCEEDED(hr) && out && *out) hookVtable(*out, kReset, reinterpret_cast<void*>(&resetHook), reinterpret_cast<void**>(&g_reset));
     return hr;
 }
@@ -151,6 +166,11 @@ const char* windowModeName(WindowMode m) {
 
 bool installWindowMode(void* gameModule, WindowMode mode, int width, int height) {
     if (mode == WindowMode::Fullscreen) return true;
+    // Work in real pixels: the renderer (DXVK) makes the process DPI aware later on, so sizes
+    // measured before that would be scaled down (80% of the screen at 125% scaling).
+    using SetContext_t = BOOL(WINAPI*)(HANDLE);
+    auto setContext = reinterpret_cast<SetContext_t>(GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetProcessDpiAwarenessContext"));
+    if (!setContext || !setContext(reinterpret_cast<HANDLE>(-4) /* per monitor v2 */)) SetProcessDPIAware();
     g_mode = mode;
     g_w = width;
     g_h = height;
@@ -164,6 +184,9 @@ bool installWindowMode(void* gameModule, WindowMode mode, int width, int height)
         patchImport(game, "USER32.dll", "SetWindowLongA", reinterpret_cast<void*>(&setWindowLongHook)));
     g_setWindowPos = reinterpret_cast<SetWindowPos_t>(
         patchImport(game, "USER32.dll", "SetWindowPos", reinterpret_cast<void*>(&setWindowPosHook)));
+    g_showWindow = reinterpret_cast<ShowWindow_t>(
+        patchImport(game, "USER32.dll", "ShowWindow", reinterpret_cast<void*>(&showWindowHook)));
+    if (!g_showWindow) g_showWindow = &ShowWindow;
     // without these the device is still windowed, just inside the game's fullscreen popup
     if (!g_setWindowLong) g_setWindowLong = &SetWindowLongA;
     if (!g_setWindowPos) g_setWindowPos = &SetWindowPos;

@@ -95,4 +95,12 @@ SYMBOLS = [
     # ---- controls ----
     S('fn_ctl_record', 'Code', 0x41f1f0),                   # saved controls of (player, device)
     S('fn_ctl_builder', 'Code', 0x4fb730),                  # saved controls -> per-player action table
+
+    # ---- cameras and HUD ----
+    S('t_chase_offsets', 'Abs32', 0x57ffc0, at=0x416290, addend=0x24),  # 12 x (x, height, -distance)
+    S('g_draw_osd', 'Abs32', 0x596a2c, at=0x4762f6),         # render switch: HUD, route map, start clock
+    S('fn_hud_speedo', 'Code', 0x4871a0),                   # speedometer (ret 8)
+    S('fn_hud_time', 'Code', 0x48bfe0),                     # time / split boxes (ret 0Ch)
+    S('fn_hud_bar', 'Code', 0x48db20),                      # stage progress bar (ret 8)
+    S('fn_hud_notes', 'Code', 0x489aa0),                    # co-driver pace note box (ret 8)
 ]

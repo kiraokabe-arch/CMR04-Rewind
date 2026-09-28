@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include <string>
 
 namespace rw {
@@ -27,6 +28,8 @@ struct InputConfig {
     bool skipGameDeadzone = true;  // [Controller] SkipGameDeadzone: start past the game's own deadzones (axes 24%, pedals 25% more)
     int vibration = 50;         // [Controller] Vibration, % (0 = off)
     bool startPauses = true;    // [Controller] StartPauses: Start also acts as the Esc key
+    int hudKey = 0x41;          // [HUD] HideKey: DirectInput code of the key that hides the HUD (F7), 0 = none
+    uintptr_t hudFlag = 0;      // set at run time: the game's HUD switch
 };
 
 // [Display] Window
@@ -39,6 +42,10 @@ struct Config {
     float fovAspect = 1.6f;      // [Camera] FieldOfView: aspect whose vertical view is kept, 0 = original
     bool widescreenHud = true;   // [Camera] WidescreenHud
     bool narrowText = true;      // [Camera] NarrowText: squeeze text too (off with pre-narrowed font files)
+    float chaseDistance = 1.0f;  // [Camera] ChaseDistance: chase camera distance multiplier (0.6-2)
+    float chaseHeight = 1.0f;    // [Camera] ChaseHeight: chase camera height multiplier (0.5-2.5)
+    float fovChase = 0.0f, fovCockpit = 0.0f, fovBumper = 0.0f;  // [Camera] FovChase/FovCockpit/FovBumper: degrees added
+    bool hudSpeedo = true, hudTime = true, hudBar = true, hudNotes = true;  // [HUD] Speedometer/TimeBox/ProgressBar/PaceNotes
     float grass = 240.0f;        // [Distance] Grass, metres (60 = original, max 240)
     float objects = 2.0f;        // [Distance] Objects, distance multiplier (1 = original, max 2)
     float detail = 1.5f;         // [Distance] Detail, high-detail distance multiplier (1 = original, max 1.5)

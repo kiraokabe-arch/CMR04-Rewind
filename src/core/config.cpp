@@ -54,6 +54,19 @@ float parseAspect(const std::wstring& s, float def) {
     return v >= 1.0f && v <= 4.0f ? v : def;
 }
 
+// "F1".."F12" or "none"/"0"
+int parseKey(const std::wstring& s, int def) {
+    if (s.empty()) return def;
+    if (_wcsicmp(s.c_str(), L"none") == 0 || s == L"0") return 0;
+    if ((s[0] == L'F' || s[0] == L'f') && s.size() <= 3) {
+        int n = _wtoi(s.c_str() + 1);
+        if (n >= 1 && n <= 10) return 0x3a + n;  // DIK_F1 = 0x3B
+        if (n == 11) return 0x57;
+        if (n == 12) return 0x58;
+    }
+    return def;
+}
+
 int parseClass(const std::wstring& s, int def) {
     struct { const wchar_t* name; int v; } names[] = {
         {L"original", kQrOriginal}, {L"random", kQrRandom}, {L"4wd", kQr4wd},
@@ -78,6 +91,16 @@ Config Config::load(const std::wstring& ini) {
     c.fovAspect = parseAspect(readString(ini, L"Camera", L"FieldOfView"), c.fovAspect);
     c.widescreenHud = readBool(ini, L"Camera", L"WidescreenHud", c.widescreenHud);
     c.narrowText = readBool(ini, L"Camera", L"NarrowText", c.narrowText);
+    c.chaseDistance = readFloat(ini, L"Camera", L"ChaseDistance", c.chaseDistance, 0.6f, 2.0f);
+    c.chaseHeight = readFloat(ini, L"Camera", L"ChaseHeight", c.chaseHeight, 0.5f, 2.5f);
+    c.fovChase = readFloat(ini, L"Camera", L"FovChase", c.fovChase, -20.0f, 30.0f);
+    c.fovCockpit = readFloat(ini, L"Camera", L"FovCockpit", c.fovCockpit, -20.0f, 30.0f);
+    c.fovBumper = readFloat(ini, L"Camera", L"FovBumper", c.fovBumper, -20.0f, 30.0f);
+    c.hudSpeedo = readBool(ini, L"HUD", L"Speedometer", c.hudSpeedo);
+    c.hudTime = readBool(ini, L"HUD", L"TimeBox", c.hudTime);
+    c.hudBar = readBool(ini, L"HUD", L"ProgressBar", c.hudBar);
+    c.hudNotes = readBool(ini, L"HUD", L"PaceNotes", c.hudNotes);
+    c.input.hudKey = parseKey(readString(ini, L"HUD", L"HideKey"), c.input.hudKey);
     c.grass = readFloat(ini, L"Distance", L"Grass", c.grass, 60.0f, 240.0f);
     c.objects = readFloat(ini, L"Distance", L"Objects", c.objects, 1.0f, 2.0f);
     c.detail = readFloat(ini, L"Distance", L"Detail", c.detail, 1.0f, 1.5f);
@@ -120,6 +143,7 @@ Config Config::vanilla() {
     c.fixFinishBox = false;
     c.input.xinput = false;
     c.input.startPauses = false;
+    c.input.hudKey = 0;
     return c;
 }
 

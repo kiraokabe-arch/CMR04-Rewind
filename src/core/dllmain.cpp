@@ -85,7 +85,12 @@ void startInGame() {
         log.line("Done: %d features applied, %d not applied.", r.applied, r.skipped);
     }
     // after the log above is closed: the input layer appends to the same file
-    rw::setupInput(cfg.input, cfg.log ? dir + L"CMR04Rewind.log" : L"");
+    rw::InputConfig input = cfg.input;
+    if (input.hudKey) {
+        rw::Symbols syms(mem);
+        input.hudFlag = syms.get("g_draw_osd");
+    }
+    rw::setupInput(input, cfg.log ? dir + L"CMR04Rewind.log" : L"");
 }
 
 }  // namespace

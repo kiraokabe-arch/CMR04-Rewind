@@ -86,3 +86,20 @@ function LiveFov([double]$Aspect) {
   $hp = OpenCmr; $cam = RU $hp 0xa93808; $h = RF $hp ($cam + 4)
   "horizontal {0:N1} deg, vertical {1:N1} deg" -f ($h*180/[Math]::PI), (2*[Math]::Atan([Math]::Tan($h/2)/$Aspect)*180/[Math]::PI)
 }
+
+# True if an Xbox controller is being used (its XInput packet number changes within $ms):
+# IdleMs only sees keyboard and mouse, so check this too before taking over the game.
+function PadActive([int]$ms = 2000) {
+  if (-not ('XIdle' -as [type])) {
+    Add-Type -TypeDefinition @"
+using System; using System.Runtime.InteropServices;
+public static class XIdle { [StructLayout(LayoutKind.Sequential)] public struct S { public uint p; public ushort b; public byte lt, rt; public short lx, ly, rx, ry; }
+ [DllImport("xinput1_4.dll")] public static extern uint XInputGetState(uint i, out S s); }
+"@
+  }
+  $before = @{}
+  foreach ($i in 0..3) { $s = New-Object XIdle+S; if ([XIdle]::XInputGetState($i, [ref]$s) -eq 0) { $before[$i] = $s.p } }
+  Start-Sleep -Milliseconds $ms
+  foreach ($i in $before.Keys) { $s = New-Object XIdle+S; if ([XIdle]::XInputGetState($i, [ref]$s) -eq 0 -and $s.p -ne $before[$i]) { return $true } }
+  $false
+}

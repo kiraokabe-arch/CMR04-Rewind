@@ -24,7 +24,11 @@ namespace Rewind
         Button dxvkButton, installBtn, uninstallBtn, playBtn;
         CheckBox hudCheck, textCheck, splitV, split3, arrows, unlock, finish, introCheck, padCheck, pauseCheck, updateCheck;
         TrackBar grassBar, objBar, detailBar, deadzoneBar, curveBar, vibrationBar;
-        Label deadzoneLbl, curveLbl, vibrationLbl;
+        Label deadzoneLbl, curveLbl, vibrationLbl, chaseDistLbl, chaseHeightLbl;
+        TrackBar chaseDistBar, chaseHeightBar;
+        NumericUpDown fovChaseNum, fovCockpitNum, fovBumperNum;
+        CheckBox hudSpeedoCheck, hudTimeCheck, hudBarCheck, hudNotesCheck;
+        ComboBox hudKeyCombo;
         LinkLabel updateLink;
         TabControl tabs;
 
@@ -196,6 +200,21 @@ namespace Rewind
             hudCheck.CheckedChanged += Changed;
             textCheck = Add(t, new CheckBox { Text = T.S("narrowText"), AutoSize = true }, 32, 128);
             textCheck.CheckedChanged += Changed;
+            chaseDistLbl = Text_(t, "", 12, 166, 300);
+            chaseDistBar = Add(t, new TrackBar { Minimum = 6, Maximum = 20, TickFrequency = 2, SmallChange = 1, LargeChange = 2 }, 12, 184, 300);
+            chaseHeightLbl = Text_(t, "", 12, 222, 300);
+            chaseHeightBar = Add(t, new TrackBar { Minimum = 5, Maximum = 25, TickFrequency = 5, SmallChange = 1, LargeChange = 5 }, 12, 240, 300);
+            foreach (var b in new[] { chaseDistBar, chaseHeightBar }) b.ValueChanged += Changed;
+            Text_(t, T.S("fovPerView"), 340, 166, 320);
+            string[] views = { "fovChaseView", "fovCockpitView", "fovBumperView" };
+            var nums = new NumericUpDown[3];
+            for (int i = 0; i < 3; i++)
+            {
+                Text_(t, T.S(views[i]), 340, 190 + 24 * i, 160);
+                nums[i] = Add(t, new NumericUpDown { Minimum = -20, Maximum = 30 }, 510, 188 + 24 * i, 70);
+                nums[i].ValueChanged += Changed;
+            }
+            fovChaseNum = nums[0]; fovCockpitNum = nums[1]; fovBumperNum = nums[2];
         }
 
         void BuildDistanceTab(TabPage t)
@@ -231,6 +250,17 @@ namespace Rewind
             finish = Add(t, new CheckBox { Text = T.S("finishFix"), AutoSize = true }, 12, 118);
             introCheck = Add(t, new CheckBox { Text = T.S("skipIntros"), AutoSize = true }, 12, 150);
             foreach (var c in new[] { unlock, finish, introCheck }) c.CheckedChanged += Changed;
+            var g = Add(t, new GroupBox { Text = "HUD" }, 12, 180, 655, 84);
+            hudSpeedoCheck = Add(g, new CheckBox { Text = T.S("hudSpeedo"), AutoSize = true }, 12, 22);
+            hudTimeCheck = Add(g, new CheckBox { Text = T.S("hudTime"), AutoSize = true }, 150, 22);
+            hudBarCheck = Add(g, new CheckBox { Text = T.S("hudBar"), AutoSize = true }, 260, 22);
+            hudNotesCheck = Add(g, new CheckBox { Text = T.S("hudNotes"), AutoSize = true }, 450, 22);
+            foreach (var c in new[] { hudSpeedoCheck, hudTimeCheck, hudBarCheck, hudNotesCheck }) c.CheckedChanged += Changed;
+            Text_(g, T.S("hudKey"), 12, 54, 360);
+            hudKeyCombo = Add(g, new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList }, 380, 50, 100);
+            hudKeyCombo.Items.Add(T.S("none"));
+            for (int k = 1; k <= 12; k++) hudKeyCombo.Items.Add("F" + k);
+            hudKeyCombo.SelectedIndexChanged += Changed;
         }
 
         void BuildControllerTab(TabPage t)
@@ -378,6 +408,17 @@ namespace Rewind
             curveBar.Value = (int)Math.Round(s.SteeringCurve * 10);
             vibrationBar.Value = s.Vibration;
             pauseCheck.Checked = s.StartPauses;
+            chaseDistBar.Value = Math.Max(6, Math.Min(20, (int)Math.Round(s.ChaseDistance * 10)));
+            chaseHeightBar.Value = Math.Max(5, Math.Min(25, (int)Math.Round(s.ChaseHeight * 10)));
+            fovChaseNum.Value = s.FovChase;
+            fovCockpitNum.Value = s.FovCockpit;
+            fovBumperNum.Value = s.FovBumper;
+            hudSpeedoCheck.Checked = s.HudSpeedo;
+            hudTimeCheck.Checked = s.HudTime;
+            hudBarCheck.Checked = s.HudBar;
+            hudNotesCheck.Checked = s.HudNotes;
+            int ki = hudKeyCombo.Items.IndexOf(s.HudKey);
+            hudKeyCombo.SelectedIndex = ki > 0 ? ki : 0;
             anisoCombo.SelectedIndex = Math.Max(0, Array.IndexOf(AnisoValues, aniso));
             fpsCombo.Text = fps > 0 ? fps.ToString() : T.S("none");
             loading = false;
@@ -408,6 +449,16 @@ namespace Rewind
             s.SteeringCurve = curveBar.Value / 10.0;
             s.Vibration = vibrationBar.Value;
             s.StartPauses = pauseCheck.Checked;
+            s.ChaseDistance = chaseDistBar.Value / 10.0;
+            s.ChaseHeight = chaseHeightBar.Value / 10.0;
+            s.FovChase = (int)fovChaseNum.Value;
+            s.FovCockpit = (int)fovCockpitNum.Value;
+            s.FovBumper = (int)fovBumperNum.Value;
+            s.HudSpeedo = hudSpeedoCheck.Checked;
+            s.HudTime = hudTimeCheck.Checked;
+            s.HudBar = hudBarCheck.Checked;
+            s.HudNotes = hudNotesCheck.Checked;
+            s.HudKey = hudKeyCombo.SelectedIndex > 0 ? (string)hudKeyCombo.SelectedItem : "none";
             aniso = AnisoValues[Math.Max(0, anisoCombo.SelectedIndex)];
             int f;
             fps = int.TryParse(fpsCombo.Text, out f) && f > 0 ? f : 0;
@@ -426,6 +477,8 @@ namespace Rewind
             detailLbl.Text = T.F("detail", s.Detail);
             split3.Enabled = splitV.Checked;
             textCheck.Enabled = hudCheck.Checked;
+            chaseDistLbl.Text = T.F("chaseDistance", s.ChaseDistance);
+            chaseHeightLbl.Text = T.F("chaseHeight", s.ChaseHeight);
             deadzoneLbl.Text = T.F("padDeadzone", s.Deadzone);
             curveLbl.Text = T.F("padCurve", s.SteeringCurve);
             vibrationLbl.Text = s.Vibration > 0 ? T.F("padVibration", s.Vibration) : T.S("padVibrationOff");

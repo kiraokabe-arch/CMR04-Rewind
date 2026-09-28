@@ -967,10 +967,21 @@ public:
     STDMETHODIMP GetDeviceState(DWORD size, LPVOID data) override {
         HRESULT hr = real_->GetDeviceState(size, data);
         if (SUCCEEDED(hr) && size >= 256 && data) {
-            for (DWORD i = 0; i < XUSER_MAX_COUNT; ++i) {
-                XINPUT_STATE s;
-                if (g_slotShown[i] && g_getState(i, &s) == ERROR_SUCCESS && (s.Gamepad.wButtons & XINPUT_GAMEPAD_START))
-                    static_cast<BYTE*>(data)[DIK_ESCAPE] = 0x80;
+            BYTE* keys = static_cast<BYTE*>(data);
+            if (g_cfg.xinput && g_cfg.startPauses && g_getState)
+                for (DWORD i = 0; i < XUSER_MAX_COUNT; ++i) {
+                    XINPUT_STATE s;
+                    if (g_slotShown[i] && g_getState(i, &s) == ERROR_SUCCESS && (s.Gamepad.wButtons & XINPUT_GAMEPAD_START))
+                        keys[DIK_ESCAPE] = 0x80;
+                }
+            // HUD key: flips the game's HUD switch on each press
+            if (g_cfg.hudKey > 0 && g_cfg.hudKey < 256 && g_cfg.hudFlag) {
+                bool down = (keys[g_cfg.hudKey] & 0x80) != 0;
+                if (down && !hudKeyDown_) {
+                    auto* flag = reinterpret_cast<volatile DWORD*>(g_cfg.hudFlag);
+                    *flag = *flag ? 0 : 1;
+                }
+                hudKeyDown_ = down;
             }
         }
         return hr;
@@ -1008,6 +1019,7 @@ public:
 private:
     LONG ref_ = 1;
     IDirectInputDevice8A* real_;
+    bool hudKeyDown_ = false;
 };
 
 // ---- IDirectInput8A wrapper ----
@@ -1046,12 +1058,14 @@ public:
             return DI_OK;
         }
         HRESULT hr = real_->CreateDevice(g, out, outer);
-        if (SUCCEEDED(hr) && *out && g_cfg.startPauses && IsEqualGUID(g, GUID_SysKeyboard)) *out = new Keyboard(*out);
+        bool wantKeys = (g_cfg.xinput && g_cfg.startPauses) || (g_cfg.hudKey && g_cfg.hudFlag);
+        if (SUCCEEDED(hr) && *out && wantKeys && IsEqualGUID(g, GUID_SysKeyboard)) *out = new Keyboard(*out);
         return hr;
     }
 
     STDMETHODIMP EnumDevices(DWORD type, LPDIENUMDEVICESCALLBACKA cb, LPVOID ref, DWORD flags) override {
         if (!cb) return DIERR_INVALIDPARAM;
+        if (!g_cfg.xinput) return real_->EnumDevices(type, cb, ref, flags);
         if (classMatches(type) && !(flags & DIEDFL_INCLUDEHIDDEN) &&
             (!(flags & DIEDFL_FORCEFEEDBACK) || g_cfg.vibration > 0)) {
             for (DWORD i = 0; i < XUSER_MAX_COUNT; ++i) {
@@ -1127,15 +1141,15 @@ private:
 void setupInput(const InputConfig& cfg, const std::wstring& logPath) {
     g_cfg = cfg;
     g_logPath = logPath;
-    g_ready = cfg.xinput;  // XInput itself is loaded later: no LoadLibrary under the loader lock
+    g_ready = cfg.xinput || (cfg.hudKey && cfg.hudFlag);  // XInput is loaded later: no LoadLibrary under the loader lock
 }
 
 void wrapDirectInput(REFIID iid, void** object) {
     if (!g_ready || !object || !*object || !IsEqualIID(iid, IID_IDirectInput8A)) return;
-    if (!loadXInput()) {
-        g_ready = false;
+    if (g_cfg.xinput && !loadXInput()) {
+        g_cfg.xinput = false;
         logLine("XInput not available, Xbox controllers left as they are");
-        return;
+        if (!(g_cfg.hudKey && g_cfg.hudFlag)) return;
     }
     *object = static_cast<IDirectInput8A*>(new DirectInput(static_cast<IDirectInput8A*>(*object)));
 }
