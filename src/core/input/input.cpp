@@ -20,6 +20,9 @@
 #include <cstring>
 #include <vector>
 
+#include "../overlay/overlay.h"
+#include "../quit.h"
+
 namespace rw {
 
 namespace {
@@ -49,7 +52,10 @@ GetStateFn g_getState = nullptr;
 SetStateFn g_setState = nullptr;
 
 bool loadXInput() {
+    static bool tried = false;
     if (g_getState) return true;
+    if (tried) return false;
+    tried = true;
     for (const wchar_t* name : {L"xinput1_4.dll", L"xinput1_3.dll", L"xinput9_1_0.dll"}) {
         HMODULE m = LoadLibraryW(name);
         if (!m) continue;
@@ -427,7 +433,9 @@ public:
         for (DWORD ofs : format_.freePovs)
             if (ofs + 4 <= size) *reinterpret_cast<DWORD*>(out + ofs) = DWORD(-1);
         XINPUT_STATE st = {};
-        bool ok = g_getState && g_getState(slot_, &st) == ERROR_SUCCESS;
+        // while the in-game menu is open the game sees the controller at rest
+        bool ok = !overlayOpen() && g_getState && g_getState(slot_, &st) == ERROR_SUCCESS;
+        if (ok) st.Gamepad.wButtons = overlayPadButtons(slot_, st.Gamepad.wButtons);
         const XINPUT_GAMEPAD& gp = st.Gamepad;
         double lx = 0, ly = 0, rx = 0, ry = 0, lt = 0, rt = 0;
         if (ok) {
@@ -968,11 +976,18 @@ public:
         HRESULT hr = real_->GetDeviceState(size, data);
         if (SUCCEEDED(hr) && size >= 256 && data) {
             BYTE* keys = static_cast<BYTE*>(data);
-            if (g_cfg.xinput && g_cfg.startPauses && g_getState)
+            // Alt+F4: in exclusive mode DirectInput keeps the keys from Windows
+            bool altF4 = (keys[DIK_F4] & 0x80) && ((keys[DIK_LMENU] | keys[DIK_RMENU]) & 0x80);
+            if (altF4 && !altF4Down_) requestQuit();
+            altF4Down_ = altF4;
+            overlayInput(keys);
+            // Start = Esc, except with Back held (Back + Start opens the in-game menu)
+            if (g_cfg.xinput && g_cfg.startPauses && g_getState && !overlayOpen())
                 for (DWORD i = 0; i < XUSER_MAX_COUNT; ++i) {
                     XINPUT_STATE s;
-                    if (g_slotShown[i] && g_getState(i, &s) == ERROR_SUCCESS && (s.Gamepad.wButtons & XINPUT_GAMEPAD_START))
-                        keys[DIK_ESCAPE] = 0x80;
+                    if (!g_slotShown[i] || g_getState(i, &s) != ERROR_SUCCESS) continue;
+                    WORD b = overlayPadButtons(i, s.Gamepad.wButtons);
+                    if ((b & XINPUT_GAMEPAD_START) && !(b & XINPUT_GAMEPAD_BACK)) keys[DIK_ESCAPE] = 0x80;
                 }
             // HUD key: flips the game's HUD switch on each press
             if (g_cfg.hudKey > 0 && g_cfg.hudKey < 256 && g_cfg.hudFlag) {
@@ -993,7 +1008,11 @@ public:
     STDMETHODIMP SetProperty(REFGUID a, LPCDIPROPHEADER b) override { return real_->SetProperty(a, b); }
     STDMETHODIMP Acquire() override { return real_->Acquire(); }
     STDMETHODIMP Unacquire() override { return real_->Unacquire(); }
-    STDMETHODIMP GetDeviceData(DWORD a, LPDIDEVICEOBJECTDATA b, LPDWORD c, DWORD d) override { return real_->GetDeviceData(a, b, c, d); }
+    STDMETHODIMP GetDeviceData(DWORD a, LPDIDEVICEOBJECTDATA b, LPDWORD c, DWORD d) override {
+        HRESULT hr = real_->GetDeviceData(a, b, c, d);
+        if (SUCCEEDED(hr) && c && overlayOpen()) *c = 0;  // typed keys go to the menu only
+        return hr;
+    }
     STDMETHODIMP SetDataFormat(LPCDIDATAFORMAT a) override { return real_->SetDataFormat(a); }
     STDMETHODIMP SetEventNotification(HANDLE a) override { return real_->SetEventNotification(a); }
     STDMETHODIMP SetCooperativeLevel(HWND a, DWORD b) override { return real_->SetCooperativeLevel(a, b); }
@@ -1019,7 +1038,7 @@ public:
 private:
     LONG ref_ = 1;
     IDirectInputDevice8A* real_;
-    bool hudKeyDown_ = false;
+    bool hudKeyDown_ = false, altF4Down_ = false;
 };
 
 // ---- IDirectInput8A wrapper ----
@@ -1058,7 +1077,7 @@ public:
             return DI_OK;
         }
         HRESULT hr = real_->CreateDevice(g, out, outer);
-        bool wantKeys = (g_cfg.xinput && g_cfg.startPauses) || (g_cfg.hudKey && g_cfg.hudFlag);
+        bool wantKeys = (g_cfg.xinput && g_cfg.startPauses) || (g_cfg.hudKey && g_cfg.hudFlag) || g_cfg.keyboardHooks;
         if (SUCCEEDED(hr) && *out && wantKeys && IsEqualGUID(g, GUID_SysKeyboard)) *out = new Keyboard(*out);
         return hr;
     }
@@ -1141,7 +1160,7 @@ private:
 void setupInput(const InputConfig& cfg, const std::wstring& logPath) {
     g_cfg = cfg;
     g_logPath = logPath;
-    g_ready = cfg.xinput || (cfg.hudKey && cfg.hudFlag);  // XInput is loaded later: no LoadLibrary under the loader lock
+    g_ready = cfg.xinput || (cfg.hudKey && cfg.hudFlag) || cfg.keyboardHooks;  // XInput is loaded later: no LoadLibrary under the loader lock
 }
 
 void wrapDirectInput(REFIID iid, void** object) {
@@ -1149,9 +1168,28 @@ void wrapDirectInput(REFIID iid, void** object) {
     if (g_cfg.xinput && !loadXInput()) {
         g_cfg.xinput = false;
         logLine("XInput not available, Xbox controllers left as they are");
-        if (!(g_cfg.hudKey && g_cfg.hudFlag)) return;
+        if (!(g_cfg.hudKey && g_cfg.hudFlag) && !g_cfg.keyboardHooks) return;
     }
     *object = static_cast<IDirectInput8A*>(new DirectInput(static_cast<IDirectInput8A*>(*object)));
+}
+
+InputConfig& liveInput() { return g_cfg; }
+
+bool readPad(DWORD slot, WORD& buttons, SHORT& lx, SHORT& ly) {
+    // asking XInput about an empty slot is slow: those are checked again once a second
+    static ULONGLONG retry[XUSER_MAX_COUNT] = {};
+    if (slot >= XUSER_MAX_COUNT || !loadXInput()) return false;
+    ULONGLONG now = GetTickCount64();
+    if (now < retry[slot]) return false;
+    XINPUT_STATE s;
+    if (g_getState(slot, &s) != ERROR_SUCCESS) {
+        retry[slot] = now + 1000;
+        return false;
+    }
+    buttons = s.Gamepad.wButtons;
+    lx = s.Gamepad.sThumbLX;
+    ly = s.Gamepad.sThumbLY;
+    return true;
 }
 
 }  // namespace rw

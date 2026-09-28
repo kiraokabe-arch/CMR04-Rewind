@@ -4,6 +4,7 @@
 // moved to memory sized for the maximum radius and every reference is redirected.
 #include "../engine/patch.h"
 #include "../engine/scan.h"
+#include "../live.h"
 #include "features.h"
 
 namespace rw {
@@ -18,7 +19,7 @@ constexpr uint32_t kInstances = 4000;           // object instances per frame (o
 }  // namespace
 
 bool featureGrass(Context& ctx) {
-    if (ctx.cfg.grass <= 60.0f) {
+    if (ctx.cfg.grass <= 60.0f && !ctx.live) {
         ctx.log.line("  %-22s off", "GrassDistance");
         return false;
     }
@@ -36,7 +37,8 @@ bool featureGrass(Context& ctx) {
     tx.mem().write(radius, &r, 4);
 
     // radius: four `push 60.0` and the fade distance read three times
-    for (uint32_t ref : {0x4b3cf5u, 0x4b3d9fu, 0x4b3dc9u, 0x4b3deau}) {
+    const uint32_t pushRefs[4] = {0x4b3cf5u, 0x4b3d9fu, 0x4b3dc9u, 0x4b3deau};
+    for (uint32_t ref : pushRefs) {
         tx.expect(site(ref), "68 00 00 70 42");
         tx.write(site(ref) + 1, dfloat(r));
     }
@@ -85,13 +87,17 @@ bool featureGrass(Context& ctx) {
     }
     if (tx.commit()) {
         ctx.log.line("  %-22s %.0f m (was 60), up to %u patches", "", r, kTotal);
+        if (ctx.live) {
+            for (int i = 0; i < 4; ++i) ctx.live->grassPush[i] = site(pushRefs[i]);
+            ctx.live->grassRadius = radius;
+        }
         return true;
     }
     return false;
 }
 
 bool featureObjects(Context& ctx) {
-    if (ctx.cfg.objects <= 1.0f) {
+    if (ctx.cfg.objects <= 1.0f && !ctx.live) {
         ctx.log.line("  %-22s off", "ObjectDistance");
         return false;
     }
@@ -126,13 +132,17 @@ bool featureObjects(Context& ctx) {
     tx.write(reader + 1, dword(newList));
     if (tx.commit()) {
         ctx.log.line("  %-22s x%.2f, up to %u objects per frame", "", ctx.cfg.objects, kInstances);
+        if (ctx.live) ctx.live->objectsK = k;
         return true;
     }
     return false;
 }
 
+// With the in-game menu and the original value, only the sites are checked and recorded: the
+// patched branch cannot reproduce the original one, so the menu switches the code back and forth.
 bool featureDetail(Context& ctx) {
-    if (ctx.cfg.detail <= 1.0f) {
+    bool on = ctx.cfg.detail > 1.0f;
+    if (!on && !ctx.live) {
         ctx.log.line("  %-22s off", "DetailDistance");
         return false;
     }
@@ -143,12 +153,24 @@ bool featureDetail(Context& ctx) {
     float v = ctx.cfg.detail;
     tx.mem().write(m, &v, 4);
     // the high->low detail threshold is scaled only in one branch: always scale it, by m
-    tx.writeHex(Tx::at(lod, kLod, 0x47a1f4), "90 90", "75 1f");
-    uint32_t mul = Tx::at(lod, kLod, 0x47a20b);
+    uint32_t branch = Tx::at(lod, kLod, 0x47a1f4), mul = Tx::at(lod, kLod, 0x47a20b);
+    tx.expect(branch, "75 1f");
     tx.expect(mul, "d8 0d");
-    tx.write(mul + 2, dword(m));
+    uint32_t original = tx.mem().get<uint32_t>(mul + 2);
+    if (on) {
+        tx.writeHex(branch, "90 90");
+        tx.write(mul + 2, dword(m));
+    }
     if (tx.commit()) {
-        ctx.log.line("  %-22s x%.2f", "", v);
+        ctx.log.line(on ? "  %-22s x%.2f" : "  %-22s original (x%.2f), can be changed in the game", "", v);
+        if (ctx.live) {
+            ctx.live->detailBranch.va = branch;
+            ctx.live->detailBranch.original = {0x75, 0x1f};
+            ctx.live->detailBranch.patched = {0x90, 0x90};
+            ctx.live->detailMul = mul;
+            ctx.live->detailOriginal = original;
+            ctx.live->detailM = m;
+        }
         return true;
     }
     return false;

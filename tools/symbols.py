@@ -103,4 +103,8 @@ SYMBOLS = [
     S('fn_hud_time', 'Code', 0x48bfe0),                     # time / split boxes (ret 0Ch)
     S('fn_hud_bar', 'Code', 0x48db20),                      # stage progress bar (ret 8)
     S('fn_hud_notes', 'Code', 0x489aa0),                    # co-driver pace note box (ret 8)
+
+    # ---- quitting ----
+    S('g_quit', 'Abs32', 0xa5dec0, at=0x4c54e0),            # set by the menu's Quit; the main loop then shuts down
+    S('g_restart', 'Abs32', 0xa5dec4, at=0x4d1ab4),         # non-zero: restart instead of quitting
 ]

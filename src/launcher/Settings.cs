@@ -32,6 +32,9 @@ namespace Rewind
         public int FovChase, FovCockpit, FovBumper;
         public bool HudSpeedo = true, HudTime = true, HudBar = true, HudNotes = true;
         public string HudKey = "F7";
+        // Alt+F4 quits; in-game menu for the options that need no restart
+        public bool AltF4 = true, Overlay = true;
+        public string OverlayKey = "F8";
 
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
@@ -60,6 +63,7 @@ namespace Rewind
                 FovAspect = 0, WidescreenHud = false, Grass = 60, Objects = 1, Detail = 1,
                 SplitVertical = false, SplitThree = false, ArrowsTopRight = false,
                 QuickRaceClass = "original", FinishBoxFix = false, SkipIntros = false, XInput = false, StartPauses = false,
+                AltF4 = false, Overlay = false,
             };
         }
 
@@ -107,6 +111,9 @@ namespace Rewind
             s.HudBar = ini.Bool("HUD", "ProgressBar", s.HudBar);
             s.HudNotes = ini.Bool("HUD", "PaceNotes", s.HudNotes);
             s.HudKey = (ini.Str("HUD", "HideKey", s.HudKey) ?? "F7").ToUpperInvariant();
+            s.AltF4 = ini.Bool("Gameplay", "AltF4", s.AltF4);
+            s.Overlay = ini.Bool("Overlay", "Enabled", s.Overlay);
+            s.OverlayKey = (ini.Str("Overlay", "Key", s.OverlayKey) ?? "F8").ToUpperInvariant();
             return s;
         }
 
@@ -153,6 +160,13 @@ namespace Rewind
             b.AppendLine("QuickRaceClass=" + QuickRaceClass);
             b.AppendLine("; start at the title screen (no logo videos and legal screens)");
             b.AppendLine("SkipIntros=" + (SkipIntros ? 1 : 0));
+            b.AppendLine("; Alt+F4 (or closing the window) quits the game");
+            b.AppendLine("AltF4=" + (AltF4 ? 1 : 0));
+            b.AppendLine();
+            b.AppendLine("[Overlay]");
+            b.AppendLine("; in-game menu for the options that need no restart: key F1-F12, or Back + Start on a controller");
+            b.AppendLine("Enabled=" + (Overlay ? 1 : 0));
+            b.AppendLine("Key=" + OverlayKey);
             b.AppendLine();
             b.AppendLine("[HUD]");
             b.AppendLine("Speedometer=" + (HudSpeedo ? 1 : 0));

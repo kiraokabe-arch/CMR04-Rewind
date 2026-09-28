@@ -11,6 +11,8 @@
 
 namespace rw {
 
+struct LiveSites;
+
 // Everything a feature needs: the image, symbol lookup, options and the screen size.
 struct Context {
     Memory& mem;
@@ -18,6 +20,9 @@ struct Context {
     const Config& cfg;
     Log& log;
     int screenW = 0, screenH = 0;  // resolution the game will use (0 if unknown)
+    // In-game menu enabled: features it can change are installed even at their original values
+    // and record where their values live.
+    LiveSites* live = nullptr;
     // Set by features for the ones that depend on them.
     double fovAspect = 0.0;        // aspect whose vertical view the camera keeps (0 = unchanged)
     bool splitVertical = false;    // 2-player vertical split applied

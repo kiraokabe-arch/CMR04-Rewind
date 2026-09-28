@@ -16,11 +16,11 @@ call "%VS%\VC\Auxiliary\Build\vcvars32.bat" >nul 2>&1 || goto :fail
 
 if not exist out\obj\dll mkdir out\obj\dll
 if not exist out\obj\test mkdir out\obj\test
-set "CORE=src\core\config.cpp src\core\log.cpp src\core\rewind.cpp src\core\engine\*.cpp src\core\features\*.cpp"
+set "CORE=src\core\config.cpp src\core\log.cpp src\core\live.cpp src\core\rewind.cpp src\core\engine\*.cpp src\core\features\*.cpp"
 set "CFLAGS=/nologo /std:c++17 /O2 /MT /W4 /WX /EHsc /utf-8 /DWIN32_LEAN_AND_MEAN /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS"
 
 echo [1/3] dinput8.dll
-cl %CFLAGS% /LD /Fo"out\obj\dll\\" %CORE% src\core\dllmain.cpp src\core\regshim.cpp src\core\display.cpp src\core\input\*.cpp /Fe"out\dinput8.dll" /link /DEF:src\core\dinput8.def /NOIMPLIB /NOEXP /MAP:out\dinput8.map advapi32.lib user32.lib dxguid.lib >out\build-dll.log || ( type out\build-dll.log & goto :fail )
+cl %CFLAGS% /LD /Fo"out\obj\dll\\" %CORE% src\core\dllmain.cpp src\core\regshim.cpp src\core\display.cpp src\core\quit.cpp src\core\input\*.cpp src\core\overlay\*.cpp /Fe"out\dinput8.dll" /link /DEF:src\core\dinput8.def /NOIMPLIB /NOEXP /MAP:out\dinput8.map advapi32.lib user32.lib gdi32.lib dxguid.lib >out\build-dll.log || ( type out\build-dll.log & goto :fail )
 echo [2/3] RewindTest.exe
 cl %CFLAGS% /Fo"out\obj\test\\" %CORE% src\test\RewindTest.cpp /Fe"out\RewindTest.exe" advapi32.lib >out\build-test.log || ( type out\build-test.log & goto :fail )
 

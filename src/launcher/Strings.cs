@@ -112,6 +112,8 @@ namespace Rewind
             { "hudTime", new[] { "Tempi", "Times" } },
             { "hudBar", new[] { "Barra di avanzamento", "Progress bar" } },
             { "hudNotes", new[] { "Note del copilota", "Pace notes" } },
+            { "altF4", new[] { "Alt+F4 chiude il gioco (anche la X della finestra)", "Alt+F4 quits the game (the window's close button too)" } },
+            { "overlay", new[] { "Menu in gioco, senza riavvio (Back + Start sul controller); tasto:", "In-game menu, no restart needed (Back + Start on a controller); key:" } },
             { "hudKey", new[] { "Tasto che nasconde l'HUD in gara (foto e video)", "Key that hides the HUD in a race (photos, videos)" } },
             { "language", new[] { "English", "Italiano" } },
             { "error", new[] { "Errore", "Error" } },

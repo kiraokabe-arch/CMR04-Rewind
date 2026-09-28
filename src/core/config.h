@@ -30,6 +30,7 @@ struct InputConfig {
     bool startPauses = true;    // [Controller] StartPauses: Start also acts as the Esc key
     int hudKey = 0x41;          // [HUD] HideKey: DirectInput code of the key that hides the HUD (F7), 0 = none
     uintptr_t hudFlag = 0;      // set at run time: the game's HUD switch
+    bool keyboardHooks = false; // set at run time: the in-game menu or Alt+F4 read the keyboard
 };
 
 // [Display] Window
@@ -56,6 +57,9 @@ struct Config {
     bool skipIntros = true;      // [Gameplay] SkipIntros: start at the title screen
     int quickRaceClass = kQrRandom;  // [Gameplay] QuickRaceClass
     bool fixFinishBox = true;    // [Fixes] FinishBoxPerPlayer
+    bool altF4 = true;           // [Gameplay] AltF4: Alt+F4 (and closing the window) quits the game
+    bool overlay = true;         // [Overlay] Enabled: in-game menu for the options that need no restart
+    int overlayKey = 0x42;       // [Overlay] Key: DirectInput code of the key that opens it (F8)
     InputConfig input;           // [Controller]
     bool log = true;             // [Debug] Log
 

@@ -11,7 +11,10 @@
 #include "engine/memory.h"
 #include "engine/symbols.h"
 #include "input/input.h"
+#include "live.h"
 #include "log.h"
+#include "overlay/overlay.h"
+#include "quit.h"
 #include "regshim.h"
 #include "rewind.h"
 
@@ -50,17 +53,32 @@ void gameResolution(int& w, int& h) {
     RegCloseKey(key);
 }
 
+// The in-game menu writes through the same memory object the features allocated from, for the
+// whole life of the game.
+rw::ProcessMemory* g_mem = nullptr;
+rw::LiveSites g_live;
+
 void startInGame() {
     HMODULE game = GetModuleHandleW(nullptr);
-    rw::ProcessMemory mem(game);
-    if (!mem.valid() || mem.managed()) return;
+    auto* memory = new rw::ProcessMemory(game);
+    rw::ProcessMemory& mem = *memory;
+    if (!mem.valid() || mem.managed()) {
+        delete memory;
+        return;
+    }
     {
         // Only act inside Colin McRae Rally 04 (the launcher also loads this DLL to scan files).
         rw::Symbols probe(mem);
-        if (!probe.get("site_fov_imm_a") || !probe.get("g_fov_table")) return;
+        if (!probe.get("site_fov_imm_a") || !probe.get("g_fov_table")) {
+            delete memory;
+            return;
+        }
     }
+    g_mem = memory;
     std::wstring dir = folderOf(game);
-    rw::Config cfg = rw::Config::load(dir + L"CMR04Rewind.ini");
+    std::wstring iniPath = dir + L"CMR04Rewind.ini";
+    rw::Config cfg = rw::Config::load(iniPath);
+    bool altF4 = false, overlay = false;
     {
         rw::Log log;
         if (cfg.log) log.openFile(dir + L"CMR04Rewind.log");
@@ -72,20 +90,40 @@ void startInGame() {
         log.line("CMR04 Rewind %s, %s", rw::kVersion, when);
         int w = cfg.width, h = cfg.height;
         if (!w) gameResolution(w, h);
-        rw::RunResult r = rw::run(mem, cfg, log, w, h);
+        rw::LiveSites* live = cfg.overlay ? &g_live : nullptr;
+        if (live) {
+            g_live.screenW = w;
+            g_live.screenH = h;
+        }
+        rw::RunResult r = rw::run(mem, cfg, log, w, h, live);
         if (r.compatible && cfg.width) {
             bool ok = rw::installResolutionShim(game, cfg.width, cfg.height);
             log.line("  %-22s %s (%dx%d)", "Resolution", ok ? "OK" : "SKIPPED: import not found", cfg.width, cfg.height);
         }
-        if (r.compatible && cfg.window != rw::WindowMode::Fullscreen) {
-            bool ok = rw::installWindowMode(game, cfg.window, w, h);
-            log.line("  %-22s %s (%s)", "Window", ok ? "OK" : "SKIPPED: import not found", rw::windowModeName(cfg.window));
+        if (r.compatible && (cfg.altF4 || cfg.overlay)) {
+            // with the menu the hook is always there, so Alt+F4 can be turned on in the game
+            rw::Symbols syms(mem);
+            altF4 = rw::installQuit(game, syms.get("g_quit"), syms.get("g_restart"), cfg.altF4);
+            log.line("  %-22s %s", "AltF4", !altF4 ? "SKIPPED: quit flag or import not found" : cfg.altF4 ? "OK" : "off (can be turned on in the game)");
         }
+        if (r.compatible && cfg.overlay) {
+            rw::setupOverlay(g_mem, &g_live, cfg, iniPath, altF4);
+            overlay = rw::overlayEnabled();
+        }
+        if (r.compatible && (cfg.window != rw::WindowMode::Fullscreen || overlay)) {
+            bool ok = rw::installDisplay(game, cfg.window, w, h, overlay);
+            if (cfg.window != rw::WindowMode::Fullscreen)
+                log.line("  %-22s %s (%s)", "Window", ok ? "OK" : "SKIPPED: import not found", rw::windowModeName(cfg.window));
+            overlay = overlay && ok;
+        }
+        if (cfg.overlay)
+            log.line("  %-22s %s", "InGameMenu", overlay ? "OK (menu key, or Back + Start on a controller)" : "SKIPPED");
         log.line("  %-22s %s", "Controller", cfg.input.xinput ? "Xbox controllers as DirectInput gamepads" : "off");
         log.line("Done: %d features applied, %d not applied.", r.applied, r.skipped);
     }
     // after the log above is closed: the input layer appends to the same file
     rw::InputConfig input = cfg.input;
+    input.keyboardHooks = overlay || altF4;
     if (input.hudKey) {
         rw::Symbols syms(mem);
         input.hudFlag = syms.get("g_draw_osd");

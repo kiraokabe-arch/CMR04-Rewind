@@ -6,7 +6,7 @@
 
 namespace rw {
 
-RunResult run(Memory& mem, const Config& cfg, Log& log, int screenW, int screenH) {
+RunResult run(Memory& mem, const Config& cfg, Log& log, int screenW, int screenH, LiveSites* live) {
     RunResult r;
     Symbols syms(mem);
     r.signatures = kSignatureCount;
@@ -23,7 +23,7 @@ RunResult run(Memory& mem, const Config& cfg, Log& log, int screenW, int screenH
     }
     log.line("Options: %s", cfg.summary().c_str());
     log.line("Features:");
-    Context ctx{mem, syms, cfg, log, screenW, screenH};
+    Context ctx{mem, syms, cfg, log, screenW, screenH, live};
     bool (*features[])(Context&) = {featureFov,           featureWidescreenHud,  featureWidescreenText, featureGrass,
                                     featureObjects,       featureDetail,         featureSplitVertical,
                                     featureSplitThree,    featureUnlockAll,      featureQuickRaceClass,

@@ -15,7 +15,7 @@ struct RunResult {
 
 // Resolves all signatures on the untouched image, then applies the features selected in cfg.
 // screenW/H is the resolution the game will run at (0 if unknown: resolution-dependent
-// features are then skipped).
-RunResult run(Memory& mem, const Config& cfg, Log& log, int screenW, int screenH);
+// features are then skipped). live: set when the in-game menu is enabled (see LiveSites).
+RunResult run(Memory& mem, const Config& cfg, Log& log, int screenW, int screenH, struct LiveSites* live = nullptr);
 
 }  // namespace rw

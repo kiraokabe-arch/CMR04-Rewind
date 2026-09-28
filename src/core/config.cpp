@@ -111,6 +111,10 @@ Config Config::load(const std::wstring& ini) {
     c.skipIntros = readBool(ini, L"Gameplay", L"SkipIntros", c.skipIntros);
     c.quickRaceClass = parseClass(readString(ini, L"Gameplay", L"QuickRaceClass"), c.quickRaceClass);
     c.fixFinishBox = readBool(ini, L"Fixes", L"FinishBoxPerPlayer", c.fixFinishBox);
+    c.altF4 = readBool(ini, L"Gameplay", L"AltF4", c.altF4);
+    c.overlay = readBool(ini, L"Overlay", L"Enabled", c.overlay);
+    c.overlayKey = parseKey(readString(ini, L"Overlay", L"Key"), c.overlayKey);
+    if (!c.overlayKey) c.overlay = false;
     InputConfig& in = c.input;
     in.xinput = readBool(ini, L"Controller", L"XInput", in.xinput);
     in.deadzone = int(readFloat(ini, L"Controller", L"Deadzone", float(in.deadzone), 0.0f, 40.0f) + 0.5f);
@@ -144,6 +148,8 @@ Config Config::vanilla() {
     c.input.xinput = false;
     c.input.startPauses = false;
     c.input.hudKey = 0;
+    c.altF4 = false;
+    c.overlay = false;
     return c;
 }
 
@@ -152,10 +158,10 @@ std::string Config::summary() const {
     snprintf(b, sizeof b,
              "resolution %s%dx%d %s, skip intros %d, fov aspect %.4g, widescreen HUD %d, narrow text %d, grass %.0f m, objects x%.2f, detail x%.2f, "
              "split vertical %d, three columns %d, arrows top-right %d, unlock all %d, quick race class %d, "
-             "finish box fix %d, xinput %d (deadzone %d%%, curve %.2f, triggers %s, vibration %d%%, start pauses %d)",
+             "finish box fix %d, alt+f4 %d, in-game menu %d, xinput %d (deadzone %d%%, curve %.2f, triggers %s, vibration %d%%, start pauses %d)",
              width ? "" : "(game) ", width, height,
              window == WindowMode::Borderless ? "borderless" : window == WindowMode::Windowed ? "windowed" : "fullscreen", skipIntros, fovAspect, widescreenHud, narrowText, grass, objects, detail, splitVertical,
-             splitThree, arrowsTopRight, unlockAll, quickRaceClass, fixFinishBox, input.xinput, input.deadzone,
+             splitThree, arrowsTopRight, unlockAll, quickRaceClass, fixFinishBox, altF4, overlay, input.xinput, input.deadzone,
              double(input.steeringCurve), input.triggersFromCentre ? "half" : "full", input.vibration, input.startPauses);
     return b;
 }

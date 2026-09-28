@@ -13,6 +13,7 @@
 #include <cstring>
 
 #include "../engine/patch.h"
+#include "../live.h"
 #include "features.h"
 
 namespace rw {
@@ -163,6 +164,7 @@ bool featureSplitVertical(Context& ctx) {
 
     if (tx.commit()) {
         ctx.splitVertical = true;
+        if (ctx.live) ctx.live->splitZoom = zoom;
         ctx.log.line("  %-22s pane zoom %.4f", "", f);
         return true;
     }
@@ -297,6 +299,7 @@ bool featureSplitThree(Context& ctx) {
     writeFinishBox(tx, boxSite, true);
 
     if (tx.commit()) {
+        if (ctx.live) ctx.live->threeZoom = k;
         ctx.log.line("  %-22s pane zoom %.4f", "", f);
         return true;
     }

@@ -4,11 +4,13 @@
 //    keeps it when the game restyles it (SetWindowLongA / SetWindowPos);
 //  - turns the device into a windowed one (IDirect3D9::CreateDevice and
 //    IDirect3DDevice9::Reset, hooked in their virtual tables, so it works with any d3d9.dll).
+// The same device hooks hand the device to the in-game menu, in every mode.
 #include "display.h"
 
 #include <windows.h>
 #include <d3d9.h>
 
+#include "overlay/overlay.h"
 #include "regshim.h"
 
 namespace rw {
@@ -16,6 +18,7 @@ namespace rw {
 namespace {
 
 WindowMode g_mode = WindowMode::Fullscreen;
+bool g_overlay = false;
 int g_w = 0, g_h = 0;  // back buffer size (the game resolution)
 HWND g_window = nullptr;
 
@@ -120,7 +123,7 @@ void copyBack(const D3DPRESENT_PARAMETERS& w, D3DPRESENT_PARAMETERS* pp) {
 }
 
 HRESULT STDMETHODCALLTYPE resetHook(IDirect3DDevice9* dev, D3DPRESENT_PARAMETERS* pp) {
-    if (!pp) return g_reset(dev, pp);
+    if (!pp || g_mode == WindowMode::Fullscreen) return g_reset(dev, pp);
     D3DPRESENT_PARAMETERS w = windowed(*pp);
     HRESULT hr = g_reset(dev, &w);
     copyBack(w, pp);
@@ -140,11 +143,17 @@ void hookVtable(void* object, int slot, void* hook, void** original) {
 HRESULT STDMETHODCALLTYPE createDeviceHook(IDirect3D9* d3d, UINT adapter, D3DDEVTYPE type, HWND focus, DWORD flags,
                                            D3DPRESENT_PARAMETERS* pp, IDirect3DDevice9** out) {
     if (!g_window && focus) g_window = focus;
-    if (!pp) return g_createDevice(d3d, adapter, type, focus, flags, pp, out);
-    D3DPRESENT_PARAMETERS w = windowed(*pp);
-    HRESULT hr = g_createDevice(d3d, adapter, type, focus, flags, &w, out);
-    copyBack(w, pp);
-    if (SUCCEEDED(hr) && out && *out) hookVtable(*out, kReset, reinterpret_cast<void*>(&resetHook), reinterpret_cast<void**>(&g_reset));
+    HRESULT hr;
+    if (pp && g_mode != WindowMode::Fullscreen) {
+        D3DPRESENT_PARAMETERS w = windowed(*pp);
+        hr = g_createDevice(d3d, adapter, type, focus, flags, &w, out);
+        copyBack(w, pp);
+        if (SUCCEEDED(hr) && out && *out)
+            hookVtable(*out, kReset, reinterpret_cast<void*>(&resetHook), reinterpret_cast<void**>(&g_reset));
+    } else {
+        hr = g_createDevice(d3d, adapter, type, focus, flags, pp, out);
+    }
+    if (SUCCEEDED(hr) && out && *out && g_overlay) overlayAttach(*out);
     return hr;
 }
 
@@ -164,8 +173,16 @@ const char* windowModeName(WindowMode m) {
     }
 }
 
-bool installWindowMode(void* gameModule, WindowMode mode, int width, int height) {
-    if (mode == WindowMode::Fullscreen) return true;
+bool installDisplay(void* gameModule, WindowMode mode, int width, int height, bool overlay) {
+    if (mode == WindowMode::Fullscreen && !overlay) return true;
+    g_overlay = overlay;
+    auto game = static_cast<HMODULE>(gameModule);
+    if (mode == WindowMode::Fullscreen) {
+        void* d3d = patchImport(game, "d3d9.dll", "Direct3DCreate9", reinterpret_cast<void*>(&create9Hook));
+        if (!d3d) return false;
+        g_create9 = reinterpret_cast<Direct3DCreate9_t>(d3d);
+        return true;
+    }
     // Work in real pixels: the renderer (DXVK) makes the process DPI aware later on, so sizes
     // measured before that would be scaled down (80% of the screen at 125% scaling).
     using SetContext_t = BOOL(WINAPI*)(HANDLE);
@@ -174,7 +191,6 @@ bool installWindowMode(void* gameModule, WindowMode mode, int width, int height)
     g_mode = mode;
     g_w = width;
     g_h = height;
-    auto game = static_cast<HMODULE>(gameModule);
     void* d3d = patchImport(game, "d3d9.dll", "Direct3DCreate9", reinterpret_cast<void*>(&create9Hook));
     if (!d3d) return false;
     g_create9 = reinterpret_cast<Direct3DCreate9_t>(d3d);

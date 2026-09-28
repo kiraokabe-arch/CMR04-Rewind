@@ -1,6 +1,8 @@
 // Gameplay options: unlock everything, Quick Race car class, and the per-player "finished"
 // state fix.
 #include "../engine/patch.h"
+#include "../engine/scan.h"
+#include "../live.h"
 #include "features.h"
 
 namespace rw {
@@ -11,45 +13,70 @@ constexpr uint32_t kQrCars = 0x41f870, kCtlBuilder = 0x4fb730;
 
 // The three unlock checks answer "unlocked" immediately. The save game is not modified.
 bool featureUnlockAll(Context& ctx) {
-    if (!ctx.cfg.unlockAll) {
+    if (!ctx.cfg.unlockAll && !ctx.live) {
         ctx.log.line("  %-22s off", "UnlockAll");
         return false;
     }
     Tx tx(ctx, "UnlockAll");
-    tx.writeHex(tx.sym("fn_is_car_unlocked"), "b8 01 00 00 00 c2 04 00", "6a 01 e8 ?? ?? ?? ?? 85");
-    tx.writeHex(tx.sym("fn_is_stage_unlocked"), "b8 01 00 00 00 c2 08 00", "e8 ?? ?? ?? ?? 85 c0 75");
-    tx.writeHex(tx.sym("fn_is_country_unlocked"), "b8 01 00 00 00 c2 04 00", "53 33 db e8 ?? ?? ?? ??");
-    return tx.commit();
+    struct { const char* sym; const char* code; const char* start; } checks[] = {
+        {"fn_is_car_unlocked", "b8 01 00 00 00 c2 04 00", "6a 01 e8 ?? ?? ?? ?? 85"},
+        {"fn_is_stage_unlocked", "b8 01 00 00 00 c2 08 00", "e8 ?? ?? ?? ?? 85 c0 75"},
+        {"fn_is_country_unlocked", "b8 01 00 00 00 c2 04 00", "53 33 db e8 ?? ?? ?? ??"},
+    };
+    LiveSites::Code codes[3];
+    for (int i = 0; i < 3; ++i) {
+        uint32_t fn = tx.sym(checks[i].sym);
+        if (!tx.expect(fn, checks[i].start)) continue;
+        codes[i].va = fn;
+        parseHex(checks[i].code, codes[i].patched);
+        codes[i].original.resize(codes[i].patched.size());
+        tx.mem().read(fn, codes[i].original.data(), codes[i].original.size());
+        if (ctx.cfg.unlockAll) tx.write(fn, codes[i].patched);
+    }
+    if (!tx.commit()) return false;
+    if (ctx.live)
+        for (int i = 0; i < 3; ++i) ctx.live->unlock[i] = codes[i];
+    return true;
 }
 
 // Quick Race gives every player a random car of the class it is passed, and the game always
 // passes 0 (4WD). The class is replaced at the start of the function: random 0-3 (one draw per
-// race, the same class for everybody) or a fixed one.
+// race, the same class for everybody) or a fixed one. With the in-game menu the cave reads the
+// option from memory, original included.
 bool featureQuickRaceClass(Context& ctx) {
     int mode = ctx.cfg.quickRaceClass;
-    if (mode == kQrOriginal) {
+    if (mode == kQrOriginal && !ctx.live) {
         ctx.log.line("  %-22s off", "QuickRaceClass");
         return false;
     }
     Tx tx(ctx, "QuickRaceClass");
     uint32_t fn = tx.sym("fn_qr_cars"), rng = tx.sym("fn_rng");
-    uint32_t cave = tx.allocCode(32);
+    uint32_t cave = tx.allocCode(64), modeVar = ctx.live ? tx.allocData(4) : 0;
     if (tx.failed()) return tx.commit();
     uint32_t site = Tx::at(fn, kQrCars, 0x41f87d);
     tx.expect(site, "8b 5c 24 0c 56 57");  // mov ebx, [esp+0Ch] (class); push esi; push edi
     if (branchTarget(tx.mem(), Tx::at(fn, kQrCars, 0x41f893)) != rng) tx.fail("unexpected random call");
     Asm a(cave);
     a.hex("59 56 57 51");  // keep the two pushes the call replaces
-    if (mode == kQrRandom)
-        a.hex("6a 00").call(rng).hex("83 e0 03 8b d8");
-    else
-        a.hex("bb").dd(uint32_t(mode));
-    a.hex("c3");
-    tx.emit(a, 32);
+    if (modeVar) {
+        int32_t m = mode;
+        tx.mem().write(modeVar, &m, 4);
+        a.hex("50 a1").dd(modeVar);                                 // push eax; eax = option
+        a.hex("83 f8 fe").jshort(0x75, "NOTORIG").hex("8b 5c 24 1c 58 c3");  // original: ebx = argument
+        a.label("NOTORIG").hex("83 f8 ff").jshort(0x75, "FIXED");
+        a.hex("6a 00").call(rng).hex("83 e0 03 8b d8 58 c3");       // random class
+        a.label("FIXED").hex("8b d8 58 c3");
+    } else if (mode == kQrRandom) {
+        a.hex("6a 00").call(rng).hex("83 e0 03 8b d8 c3");
+    } else {
+        a.hex("bb").dd(uint32_t(mode)).hex("c3");
+    }
+    tx.emit(a, 64);
     tx.hook(site, 6, 0xe8, cave);
     static const char* names[] = {"4WD", "2WD", "Group B", "Bonus"};
     if (tx.commit()) {
-        ctx.log.line("  %-22s %s", "", mode == kQrRandom ? "random class every race" : names[mode]);
+        ctx.log.line("  %-22s %s", "", mode == kQrRandom ? "random class every race" : mode == kQrOriginal ? "original" : names[mode]);
+        if (ctx.live) ctx.live->quickRaceMode = modeVar;
         return true;
     }
     return false;

@@ -69,3 +69,5 @@
 {"fn_hud_time", "83 ec 44 a1 ?? ?? ?? ?? 53 55 89 44 24 48", 0, SigKind::Code, 0, 0x0048bfe0},
 {"fn_hud_bar", "8b 44 24 04 85 c0 75 2b", 0, SigKind::Code, 0, 0x0048db20},
 {"fn_hud_notes", "55 8b ec 83 e4 f0 81 ec a4 00 00 00 53 56 8b 75 08 57", 0, SigKind::Code, 0, 0x00489aa0},
+{"g_quit", "c7 05 ?? ?? ?? ?? 01 00 00 00 33 c0 c2 08 00", 2, SigKind::Abs32, 0, 0x00a5dec0},
+{"g_restart", "a3 ?? ?? ?? ?? 89 0d ?? ?? ?? ?? c2 04 00", 1, SigKind::Abs32, 0, 0x00a5dec4},

@@ -27,8 +27,8 @@ namespace Rewind
         Label deadzoneLbl, curveLbl, vibrationLbl, chaseDistLbl, chaseHeightLbl;
         TrackBar chaseDistBar, chaseHeightBar;
         NumericUpDown fovChaseNum, fovCockpitNum, fovBumperNum;
-        CheckBox hudSpeedoCheck, hudTimeCheck, hudBarCheck, hudNotesCheck;
-        ComboBox hudKeyCombo;
+        CheckBox hudSpeedoCheck, hudTimeCheck, hudBarCheck, hudNotesCheck, altF4Check, overlayCheck;
+        ComboBox hudKeyCombo, overlayKeyCombo;
         LinkLabel updateLink;
         TabControl tabs;
 
@@ -50,7 +50,7 @@ namespace Rewind
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(720, 600);
+            ClientSize = new Size(720, 640);
             Text = "CMR04 Rewind";
             Build();
             string d = startFolder ?? Prefs.LastFolder();
@@ -116,7 +116,7 @@ namespace Rewind
             status = Text_(this, "", 16, 126, 690, 20);
             status.Font = new Font("Segoe UI", 9f, FontStyle.Bold);
 
-            tabs = Add(this, new TabControl(), 16, 152, 690, 300);
+            tabs = Add(this, new TabControl(), 16, 152, 690, 340);
             BuildDisplayTab(NewTab(tabs, "tabDisplay"));
             BuildViewTab(NewTab(tabs, "tabView"));
             BuildDistanceTab(NewTab(tabs, "tabDistance"));
@@ -125,29 +125,29 @@ namespace Rewind
             BuildControllerTab(NewTab(tabs, "tabController"));
             BuildInfoTab(NewTab(tabs, "tabInfo"));
 
-            Text_(this, T.S("presets"), 16, 472, 60);
+            Text_(this, T.S("presets"), 16, 512, 60);
             int px = 76;
             foreach (var p in new[] { "presetOriginal", "presetRecommended", "presetMax" })
             {
                 string key = p;
-                var b = Add(this, new Button { Text = T.S(p) }, px, 467, 120, 27);
+                var b = Add(this, new Button { Text = T.S(p) }, px, 507, 120, 27);
                 b.Click += (o, e) => ApplyPreset(key);
                 px += 124;
             }
-            Text_(this, T.S("profile"), 16, 510, 60);
-            profileCombo = Add(this, new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList }, 76, 506, 244);
+            Text_(this, T.S("profile"), 16, 550, 60);
+            profileCombo = Add(this, new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList }, 76, 546, 244);
             profileCombo.SelectedIndexChanged += (o, e) => { if (!loading && profileCombo.SelectedIndex > 0) LoadProfile((string)profileCombo.SelectedItem); };
-            var saveProfile = Add(this, new Button { Text = T.S("profileSave") }, 324, 505, 120, 27);
+            var saveProfile = Add(this, new Button { Text = T.S("profileSave") }, 324, 545, 120, 27);
             saveProfile.Click += (o, e) => SaveProfile();
-            var deleteProfile = Add(this, new Button { Text = T.S("profileDelete") }, 448, 505, 120, 27);
+            var deleteProfile = Add(this, new Button { Text = T.S("profileDelete") }, 448, 545, 120, 27);
             deleteProfile.Click += (o, e) => DeleteProfile();
             FillProfiles(null);
 
-            uninstallBtn = Add(this, new Button { Text = T.S("uninstall") }, 16, 552, 120, 32);
+            uninstallBtn = Add(this, new Button { Text = T.S("uninstall") }, 16, 592, 120, 32);
             uninstallBtn.Click += (o, e) => DoUninstall();
-            installBtn = Add(this, new Button { Text = T.S("install") }, 440, 552, 130, 32);
+            installBtn = Add(this, new Button { Text = T.S("install") }, 440, 592, 130, 32);
             installBtn.Click += (o, e) => DoInstall(false);
-            playBtn = Add(this, new Button { Text = T.S("play"), BackColor = Accent, ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 11f, FontStyle.Bold) }, 580, 546, 126, 40);
+            playBtn = Add(this, new Button { Text = T.S("play"), BackColor = Accent, ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 11f, FontStyle.Bold) }, 580, 586, 126, 40);
             playBtn.FlatAppearance.BorderSize = 0;
             playBtn.Click += (o, e) => DoInstall(true);
             ResumeLayout();
@@ -242,14 +242,15 @@ namespace Rewind
 
         void BuildGameTab(TabPage t)
         {
-            unlock = Add(t, new CheckBox { Text = T.S("unlock"), AutoSize = true }, 12, 16);
-            Text_(t, T.S("qrClass"), 12, 54, 400);
-            qrCombo = Add(t, new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList }, 12, 74, 300);
+            unlock = Add(t, new CheckBox { Text = T.S("unlock"), AutoSize = true }, 12, 12);
+            Text_(t, T.S("qrClass"), 12, 44, 400);
+            qrCombo = Add(t, new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList }, 12, 64, 300);
             qrCombo.Items.AddRange(new object[] { T.S("qrOriginal"), T.S("qrRandom"), "4WD", "2WD", T.Italian ? "Gruppo B" : "Group B", "Bonus" });
             qrCombo.SelectedIndexChanged += Changed;
-            finish = Add(t, new CheckBox { Text = T.S("finishFix"), AutoSize = true }, 12, 118);
-            introCheck = Add(t, new CheckBox { Text = T.S("skipIntros"), AutoSize = true }, 12, 150);
-            foreach (var c in new[] { unlock, finish, introCheck }) c.CheckedChanged += Changed;
+            finish = Add(t, new CheckBox { Text = T.S("finishFix"), AutoSize = true }, 12, 100);
+            introCheck = Add(t, new CheckBox { Text = T.S("skipIntros"), AutoSize = true }, 12, 126);
+            altF4Check = Add(t, new CheckBox { Text = T.S("altF4"), AutoSize = true }, 12, 152);
+            foreach (var c in new[] { unlock, finish, introCheck, altF4Check }) c.CheckedChanged += Changed;
             var g = Add(t, new GroupBox { Text = "HUD" }, 12, 180, 655, 84);
             hudSpeedoCheck = Add(g, new CheckBox { Text = T.S("hudSpeedo"), AutoSize = true }, 12, 22);
             hudTimeCheck = Add(g, new CheckBox { Text = T.S("hudTime"), AutoSize = true }, 150, 22);
@@ -261,6 +262,11 @@ namespace Rewind
             hudKeyCombo.Items.Add(T.S("none"));
             for (int k = 1; k <= 12; k++) hudKeyCombo.Items.Add("F" + k);
             hudKeyCombo.SelectedIndexChanged += Changed;
+            overlayCheck = Add(t, new CheckBox { Text = T.S("overlay"), AutoSize = true }, 12, 276);
+            overlayCheck.CheckedChanged += Changed;
+            overlayKeyCombo = Add(t, new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList }, 567, 273, 100);
+            for (int k = 1; k <= 12; k++) overlayKeyCombo.Items.Add("F" + k);
+            overlayKeyCombo.SelectedIndexChanged += Changed;
         }
 
         void BuildControllerTab(TabPage t)
@@ -419,6 +425,10 @@ namespace Rewind
             hudNotesCheck.Checked = s.HudNotes;
             int ki = hudKeyCombo.Items.IndexOf(s.HudKey);
             hudKeyCombo.SelectedIndex = ki > 0 ? ki : 0;
+            altF4Check.Checked = s.AltF4;
+            overlayCheck.Checked = s.Overlay;
+            int oi = overlayKeyCombo.Items.IndexOf(s.OverlayKey);
+            overlayKeyCombo.SelectedIndex = oi >= 0 ? oi : 7;
             anisoCombo.SelectedIndex = Math.Max(0, Array.IndexOf(AnisoValues, aniso));
             fpsCombo.Text = fps > 0 ? fps.ToString() : T.S("none");
             loading = false;
@@ -459,6 +469,9 @@ namespace Rewind
             s.HudBar = hudBarCheck.Checked;
             s.HudNotes = hudNotesCheck.Checked;
             s.HudKey = hudKeyCombo.SelectedIndex > 0 ? (string)hudKeyCombo.SelectedItem : "none";
+            s.AltF4 = altF4Check.Checked;
+            s.Overlay = overlayCheck.Checked;
+            if (overlayKeyCombo.SelectedIndex >= 0) s.OverlayKey = (string)overlayKeyCombo.SelectedItem;
             aniso = AnisoValues[Math.Max(0, anisoCombo.SelectedIndex)];
             int f;
             fps = int.TryParse(fpsCombo.Text, out f) && f > 0 ? f : 0;
@@ -477,6 +490,7 @@ namespace Rewind
             detailLbl.Text = T.F("detail", s.Detail);
             split3.Enabled = splitV.Checked;
             textCheck.Enabled = hudCheck.Checked;
+            overlayKeyCombo.Enabled = overlayCheck.Checked;
             chaseDistLbl.Text = T.F("chaseDistance", s.ChaseDistance);
             chaseHeightLbl.Text = T.F("chaseHeight", s.ChaseHeight);
             deadzoneLbl.Text = T.F("padDeadzone", s.Deadzone);

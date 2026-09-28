@@ -13,4 +13,9 @@ void setupInput(const InputConfig& cfg, const std::wstring& logPath);
 // Replaces *object (an IDirectInput8A created by the system DLL) with the Rewind wrapper.
 void wrapDirectInput(REFIID iid, void** object);
 
+// Options the controller layer uses while the game runs (the in-game menu changes them).
+InputConfig& liveInput();
+// Buttons and left stick of an Xbox controller (XInput is loaded on first use).
+bool readPad(DWORD slot, WORD& buttons, SHORT& lx, SHORT& ly);
+
 }  // namespace rw
