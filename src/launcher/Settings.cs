@@ -20,6 +20,13 @@ namespace Rewind
         public bool UnlockAll;
         public string QuickRaceClass = "random";  // original, random, 4wd, 2wd, groupb, bonus
         public bool FinishBoxFix = true;
+        public string Window = "fullscreen";     // fullscreen, borderless, windowed
+        public bool SkipIntros = true;
+        // [Controller]: Xbox controllers as DirectInput gamepads
+        public bool XInput = true, StartPauses = true, SkipGameDeadzone = true;
+        public int Deadzone = 8, TriggerDeadzone = 4, Vibration = 50;
+        public double SteeringCurve = 1.0;
+        public string TriggerRange = "half";
 
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
@@ -47,7 +54,7 @@ namespace Rewind
             {
                 FovAspect = 0, WidescreenHud = false, Grass = 60, Objects = 1, Detail = 1,
                 SplitVertical = false, SplitThree = false, ArrowsTopRight = false,
-                QuickRaceClass = "original", FinishBoxFix = false,
+                QuickRaceClass = "original", FinishBoxFix = false, SkipIntros = false, XInput = false, StartPauses = false,
             };
         }
 
@@ -74,6 +81,17 @@ namespace Rewind
             s.UnlockAll = ini.Bool("Gameplay", "UnlockAll", s.UnlockAll);
             s.QuickRaceClass = (ini.Str("Gameplay", "QuickRaceClass", s.QuickRaceClass) ?? "random").ToLowerInvariant();
             s.FinishBoxFix = ini.Bool("Fixes", "FinishBoxPerPlayer", s.FinishBoxFix);
+            string w = (ini.Str("Display", "Window", s.Window) ?? "").ToLowerInvariant();
+            s.Window = w == "borderless" || w == "windowed" ? w : "fullscreen";
+            s.SkipIntros = ini.Bool("Gameplay", "SkipIntros", s.SkipIntros);
+            s.XInput = ini.Bool("Controller", "XInput", s.XInput);
+            s.Deadzone = (int)Math.Round(Clamp(ini.Num("Controller", "Deadzone", s.Deadzone), 0, 40));
+            s.SteeringCurve = Clamp(ini.Num("Controller", "SteeringCurve", s.SteeringCurve), 1, 3);
+            s.TriggerDeadzone = (int)Math.Round(Clamp(ini.Num("Controller", "TriggerDeadzone", s.TriggerDeadzone), 0, 30));
+            s.TriggerRange = (ini.Str("Controller", "TriggerRange", s.TriggerRange) ?? "half").ToLowerInvariant() == "full" ? "full" : "half";
+            s.SkipGameDeadzone = ini.Bool("Controller", "SkipGameDeadzone", s.SkipGameDeadzone);
+            s.Vibration = (int)Math.Round(Clamp(ini.Num("Controller", "Vibration", s.Vibration), 0, 100));
+            s.StartPauses = ini.Bool("Controller", "StartPauses", s.StartPauses);
             return s;
         }
 
@@ -86,6 +104,8 @@ namespace Rewind
             b.AppendLine("; 0 = keep the resolution chosen in the game");
             b.AppendLine("Width=" + Width);
             b.AppendLine("Height=" + Height);
+            b.AppendLine("; fullscreen, borderless or windowed");
+            b.AppendLine("Window=" + Window);
             b.AppendLine();
             b.AppendLine("[Camera]");
             b.AppendLine("; vertical view to keep: original, 16:9, 16:10, 4:3 or an aspect ratio such as 1.6");
@@ -109,9 +129,27 @@ namespace Rewind
             b.AppendLine("UnlockAll=" + (UnlockAll ? 1 : 0));
             b.AppendLine("; original, random, 4wd, 2wd, groupb, bonus");
             b.AppendLine("QuickRaceClass=" + QuickRaceClass);
+            b.AppendLine("; start at the title screen (no logo videos and legal screens)");
+            b.AppendLine("SkipIntros=" + (SkipIntros ? 1 : 0));
             b.AppendLine();
             b.AppendLine("[Fixes]");
             b.AppendLine("FinishBoxPerPlayer=" + (FinishBoxFix ? 1 : 0));
+            b.AppendLine();
+            b.AppendLine("[Controller]");
+            b.AppendLine("; Xbox controllers as gamepads with separate triggers and vibration");
+            b.AppendLine("XInput=" + (XInput ? 1 : 0));
+            b.AppendLine("; stick deadzone % (0-40), steering curve (1 = linear, up to 3 = finer near the centre)");
+            b.AppendLine("Deadzone=" + Deadzone);
+            b.AppendLine("SteeringCurve=" + SteeringCurve.ToString("0.0#", Inv));
+            b.AppendLine("TriggerDeadzone=" + TriggerDeadzone);
+            b.AppendLine("; half = released triggers rest at the centre of their axis (what the game expects)");
+            b.AppendLine("TriggerRange=" + TriggerRange);
+            b.AppendLine("; start past the game's own deadzones on sticks and triggers");
+            b.AppendLine("SkipGameDeadzone=" + (SkipGameDeadzone ? 1 : 0));
+            b.AppendLine("; vibration strength % (0 = off)");
+            b.AppendLine("Vibration=" + Vibration);
+            b.AppendLine("; Start also acts as Esc (pause)");
+            b.AppendLine("StartPauses=" + (StartPauses ? 1 : 0));
             File.WriteAllText(path, b.ToString(), new UTF8Encoding(false));
         }
 

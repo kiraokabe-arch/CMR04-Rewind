@@ -20,10 +20,12 @@ namespace Rewind
 
         TextBox folderBox, reportBox, logBox;
         Label status, resHint, dxvkStatus, fovResult, grassLbl, objLbl, detailLbl;
-        ComboBox resCombo, anisoCombo, fpsCombo, fovCombo, qrCombo;
+        ComboBox resCombo, anisoCombo, fpsCombo, fovCombo, qrCombo, windowCombo, profileCombo;
         Button dxvkButton, installBtn, uninstallBtn, playBtn;
-        CheckBox hudCheck, textCheck, splitV, split3, arrows, unlock, finish;
-        TrackBar grassBar, objBar, detailBar;
+        CheckBox hudCheck, textCheck, splitV, split3, arrows, unlock, finish, introCheck, padCheck, pauseCheck, updateCheck;
+        TrackBar grassBar, objBar, detailBar, deadzoneBar, curveBar, vibrationBar;
+        Label deadzoneLbl, curveLbl, vibrationLbl;
+        LinkLabel updateLink;
         TabControl tabs;
 
         // Development aid: --capture DIR saves a picture of every tab and exits.
@@ -32,6 +34,7 @@ namespace Rewind
         static readonly double[] FovChoices = { 0, 16.0 / 9, 1.6, 4.0 / 3 };
         static readonly string[] QrValues = { "original", "random", "4wd", "2wd", "groupb", "bonus" };
         static readonly int[] AnisoValues = { 0, 2, 4, 8, 16 };
+        static readonly string[] WindowValues = { "fullscreen", "borderless", "windowed" };
         static readonly Color Accent = Color.FromArgb(0xd9, 0x3a, 0x1e), Ok = Color.FromArgb(0x1f, 0x8a, 0x3c), Bad = Color.FromArgb(0xb3, 0x26, 0x1e);
 
         public MainForm(string startFolder)
@@ -43,14 +46,18 @@ namespace Rewind
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(720, 560);
+            ClientSize = new Size(720, 600);
             Text = "CMR04 Rewind";
             Build();
             string d = startFolder ?? Prefs.LastFolder();
             if (!GameFolder.HasGame(d)) d = GameFolder.FromRegistry();
             if (!GameFolder.HasGame(d) && GameFolder.HasGame(AppDomain.CurrentDomain.BaseDirectory)) d = AppDomain.CurrentDomain.BaseDirectory;
             SetFolder(d);
-            Shown += (o, e) => { if (CaptureDir != null) CaptureTabs(); };
+            Shown += (o, e) =>
+            {
+                if (CaptureDir != null) CaptureTabs();
+                else if (Prefs.CheckUpdates()) Updates.CheckAsync(this, ShowUpdate);
+            };
         }
 
         void CaptureTabs()
@@ -95,6 +102,8 @@ namespace Rewind
             Add(header, new Label { Text = T.S("subtitle"), ForeColor = Color.FromArgb(0xb8, 0xc0, 0xcc), AutoSize = true, BackColor = Color.Transparent }, 18, 42);
             var lang = Add(header, new LinkLabel { Text = T.S("language"), AutoSize = true, LinkColor = Color.FromArgb(0xb8, 0xc0, 0xcc), BackColor = Color.Transparent }, 640, 10);
             lang.LinkClicked += (o, e) => { T.Italian = !T.Italian; Prefs.SaveLanguage(T.Italian); Rebuild(); };
+            updateLink = Add(header, new LinkLabel { AutoSize = true, Visible = false, LinkColor = Color.FromArgb(0xff, 0xc8, 0x57), BackColor = Color.Transparent }, 400, 42);
+            updateLink.LinkClicked += (o, e) => { try { Process.Start(Updates.ReleasePage); } catch (Exception) { } };
 
             Text_(this, T.S("folder"), 16, 76, 300);
             folderBox = Add(this, new TextBox { ReadOnly = true }, 16, 96, 560);
@@ -109,6 +118,7 @@ namespace Rewind
             BuildDistanceTab(NewTab(tabs, "tabDistance"));
             BuildSplitTab(NewTab(tabs, "tabSplit"));
             BuildGameTab(NewTab(tabs, "tabGame"));
+            BuildControllerTab(NewTab(tabs, "tabController"));
             BuildInfoTab(NewTab(tabs, "tabInfo"));
 
             Text_(this, T.S("presets"), 16, 472, 60);
@@ -120,11 +130,20 @@ namespace Rewind
                 b.Click += (o, e) => ApplyPreset(key);
                 px += 124;
             }
-            uninstallBtn = Add(this, new Button { Text = T.S("uninstall") }, 16, 512, 120, 32);
+            Text_(this, T.S("profile"), 16, 510, 60);
+            profileCombo = Add(this, new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList }, 76, 506, 244);
+            profileCombo.SelectedIndexChanged += (o, e) => { if (!loading && profileCombo.SelectedIndex > 0) LoadProfile((string)profileCombo.SelectedItem); };
+            var saveProfile = Add(this, new Button { Text = T.S("profileSave") }, 324, 505, 120, 27);
+            saveProfile.Click += (o, e) => SaveProfile();
+            var deleteProfile = Add(this, new Button { Text = T.S("profileDelete") }, 448, 505, 120, 27);
+            deleteProfile.Click += (o, e) => DeleteProfile();
+            FillProfiles(null);
+
+            uninstallBtn = Add(this, new Button { Text = T.S("uninstall") }, 16, 552, 120, 32);
             uninstallBtn.Click += (o, e) => DoUninstall();
-            installBtn = Add(this, new Button { Text = T.S("install") }, 440, 512, 130, 32);
+            installBtn = Add(this, new Button { Text = T.S("install") }, 440, 552, 130, 32);
             installBtn.Click += (o, e) => DoInstall(false);
-            playBtn = Add(this, new Button { Text = T.S("play"), BackColor = Accent, ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 11f, FontStyle.Bold) }, 580, 506, 126, 40);
+            playBtn = Add(this, new Button { Text = T.S("play"), BackColor = Accent, ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 11f, FontStyle.Bold) }, 580, 546, 126, 40);
             playBtn.FlatAppearance.BorderSize = 0;
             playBtn.Click += (o, e) => DoInstall(true);
             ResumeLayout();
@@ -142,6 +161,10 @@ namespace Rewind
             Text_(t, T.S("resolution"), 12, 12, 300);
             resCombo = Add(t, new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList }, 12, 32, 360);
             resCombo.SelectedIndexChanged += (o, e) => { if (loading) return; ReadUi(); RefreshLabels(); };
+            Text_(t, T.S("window"), 390, 12, 270);
+            windowCombo = Add(t, new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList }, 390, 32, 270);
+            windowCombo.Items.AddRange(new object[] { T.S("windowFull"), T.S("windowBorderless"), T.S("windowWindowed") });
+            windowCombo.SelectedIndexChanged += Changed;
             resHint = Text_(t, T.S("resHint"), 12, 60, 650);
             resHint.ForeColor = SystemColors.GrayText;
 
@@ -206,16 +229,88 @@ namespace Rewind
             qrCombo.Items.AddRange(new object[] { T.S("qrOriginal"), T.S("qrRandom"), "4WD", "2WD", T.Italian ? "Gruppo B" : "Group B", "Bonus" });
             qrCombo.SelectedIndexChanged += Changed;
             finish = Add(t, new CheckBox { Text = T.S("finishFix"), AutoSize = true }, 12, 118);
-            foreach (var c in new[] { unlock, finish }) c.CheckedChanged += Changed;
+            introCheck = Add(t, new CheckBox { Text = T.S("skipIntros"), AutoSize = true }, 12, 150);
+            foreach (var c in new[] { unlock, finish, introCheck }) c.CheckedChanged += Changed;
+        }
+
+        void BuildControllerTab(TabPage t)
+        {
+            padCheck = Add(t, new CheckBox { Text = T.S("padXInput"), AutoSize = true }, 12, 12);
+            deadzoneLbl = Text_(t, "", 12, 44, 300);
+            deadzoneBar = Add(t, new TrackBar { Minimum = 0, Maximum = 30, TickFrequency = 5, SmallChange = 1, LargeChange = 5 }, 12, 62, 300);
+            curveLbl = Text_(t, "", 340, 44, 320);
+            curveBar = Add(t, new TrackBar { Minimum = 10, Maximum = 30, TickFrequency = 5, SmallChange = 1, LargeChange = 5 }, 340, 62, 300);
+            vibrationLbl = Text_(t, "", 12, 112, 300);
+            vibrationBar = Add(t, new TrackBar { Minimum = 0, Maximum = 100, TickFrequency = 10, SmallChange = 5, LargeChange = 10 }, 12, 130, 300);
+            pauseCheck = Add(t, new CheckBox { Text = T.S("padPause"), AutoSize = true }, 340, 134);
+            foreach (var c in new[] { padCheck, pauseCheck }) c.CheckedChanged += Changed;
+            foreach (var b in new[] { deadzoneBar, curveBar, vibrationBar }) b.ValueChanged += Changed;
+            var hint = Text_(t, T.S("padHint"), 12, 186, 655, 80);
+            hint.ForeColor = SystemColors.GrayText;
         }
 
         void BuildInfoTab(TabPage t)
         {
-            Text_(t, T.S("about"), 12, 6, 655, 92);
+            Text_(t, T.S("about"), 12, 6, 655, 72);
             Text_(t, T.S("report"), 12, 100, 320);
             reportBox = Add(t, new TextBox { Multiline = true, ReadOnly = true, TabStop = false, ScrollBars = ScrollBars.Both, WordWrap = false, Font = new Font("Consolas", 8f) }, 12, 120, 322, 146);
             Text_(t, T.S("lastLog"), 344, 100, 320);
             logBox = Add(t, new TextBox { Multiline = true, ReadOnly = true, TabStop = false, ScrollBars = ScrollBars.Both, WordWrap = false, Font = new Font("Consolas", 8f) }, 344, 120, 322, 146);
+            updateCheck = Add(t, new CheckBox { Text = T.S("checkUpdates"), AutoSize = true, Checked = Prefs.CheckUpdates() }, 12, 76);
+            updateCheck.CheckedChanged += (o, e) => Prefs.SaveCheckUpdates(updateCheck.Checked);
+        }
+
+        void ShowUpdate(string version)
+        {
+            updateLink.Text = T.F("updateAvailable", version);
+            updateLink.Visible = true;
+        }
+
+        // ---------------- profiles ----------------
+
+        void FillProfiles(string select)
+        {
+            bool was = loading;
+            loading = true;
+            profileCombo.Items.Clear();
+            profileCombo.Items.Add(T.S("profileNone"));
+            foreach (string n in Prefs.Profiles()) profileCombo.Items.Add(n);
+            int i = select == null ? -1 : profileCombo.Items.IndexOf(select);
+            profileCombo.SelectedIndex = i > 0 ? i : 0;
+            loading = was;
+        }
+
+        void LoadProfile(string name)
+        {
+            s = Settings.Load(Prefs.ProfilePath(name), Aspect());
+            Fill();
+        }
+
+        void SaveProfile()
+        {
+            ReadUi();
+            string current = profileCombo.SelectedIndex > 0 ? (string)profileCombo.SelectedItem : "";
+            string name = Prompt.Show(this, T.S("profileName"), current);
+            if (string.IsNullOrWhiteSpace(name)) return;
+            foreach (char c in Path.GetInvalidFileNameChars()) name = name.Replace(c, '_');
+            name = name.Trim();
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(Prefs.ProfilePath(name)));
+                s.Save(Prefs.ProfilePath(name));
+            }
+            catch (Exception ex) { Error(ex); return; }
+            FillProfiles(name);
+        }
+
+        void DeleteProfile()
+        {
+            if (profileCombo.SelectedIndex <= 0) return;
+            string name = (string)profileCombo.SelectedItem;
+            if (MessageBox.Show(this, T.F("profileDeleteAsk", name), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            try { File.Delete(Prefs.ProfilePath(name)); }
+            catch (Exception ex) { Error(ex); }
+            FillProfiles(null);
         }
 
         void Rebuild()
@@ -276,6 +371,13 @@ namespace Rewind
             unlock.Checked = s.UnlockAll;
             qrCombo.SelectedIndex = Math.Max(0, Array.IndexOf(QrValues, s.QuickRaceClass));
             finish.Checked = s.FinishBoxFix;
+            windowCombo.SelectedIndex = Math.Max(0, Array.IndexOf(WindowValues, s.Window));
+            introCheck.Checked = s.SkipIntros;
+            padCheck.Checked = s.XInput;
+            deadzoneBar.Value = Math.Max(0, Math.Min(30, s.Deadzone));
+            curveBar.Value = (int)Math.Round(s.SteeringCurve * 10);
+            vibrationBar.Value = s.Vibration;
+            pauseCheck.Checked = s.StartPauses;
             anisoCombo.SelectedIndex = Math.Max(0, Array.IndexOf(AnisoValues, aniso));
             fpsCombo.Text = fps > 0 ? fps.ToString() : T.S("none");
             loading = false;
@@ -299,6 +401,13 @@ namespace Rewind
             s.UnlockAll = unlock.Checked;
             if (qrCombo.SelectedIndex >= 0) s.QuickRaceClass = QrValues[qrCombo.SelectedIndex];
             s.FinishBoxFix = finish.Checked;
+            if (windowCombo.SelectedIndex >= 0) s.Window = WindowValues[windowCombo.SelectedIndex];
+            s.SkipIntros = introCheck.Checked;
+            s.XInput = padCheck.Checked;
+            s.Deadzone = deadzoneBar.Value;
+            s.SteeringCurve = curveBar.Value / 10.0;
+            s.Vibration = vibrationBar.Value;
+            s.StartPauses = pauseCheck.Checked;
             aniso = AnisoValues[Math.Max(0, anisoCombo.SelectedIndex)];
             int f;
             fps = int.TryParse(fpsCombo.Text, out f) && f > 0 ? f : 0;
@@ -317,6 +426,10 @@ namespace Rewind
             detailLbl.Text = T.F("detail", s.Detail);
             split3.Enabled = splitV.Checked;
             textCheck.Enabled = hudCheck.Checked;
+            deadzoneLbl.Text = T.F("padDeadzone", s.Deadzone);
+            curveLbl.Text = T.F("padCurve", s.SteeringCurve);
+            vibrationLbl.Text = s.Vibration > 0 ? T.F("padVibration", s.Vibration) : T.S("padVibrationOff");
+            foreach (Control c in new Control[] { deadzoneBar, curveBar, vibrationBar, pauseCheck, deadzoneLbl, curveLbl, vibrationLbl }) c.Enabled = padCheck.Checked;
         }
 
         void ApplyPreset(string key)
@@ -507,6 +620,24 @@ namespace Rewind
         }
 
         public static void SaveLanguage(bool italian) { Write("language.txt", italian ? "it" : "en"); }
+
+        public static bool CheckUpdates()
+        {
+            string p = Path.Combine(Folder, "updates.txt");
+            return !File.Exists(p) || File.ReadAllText(p).Trim() != "0";
+        }
+
+        public static void SaveCheckUpdates(bool on) { Write("updates.txt", on ? "1" : "0"); }
+
+        // Profiles: complete option sets saved as INI files, applied with "Save and install".
+        public static string ProfilePath(string name) { return Path.Combine(Folder, "profiles", name.Trim() + ".ini"); }
+
+        public static IEnumerable<string> Profiles()
+        {
+            string d = Path.Combine(Folder, "profiles");
+            if (!Directory.Exists(d)) return Enumerable.Empty<string>();
+            return Directory.GetFiles(d, "*.ini").Select(f => Path.GetFileNameWithoutExtension(f)).OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase);
+        }
 
         static void Write(string name, string text)
         {
