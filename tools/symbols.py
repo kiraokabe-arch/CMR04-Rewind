@@ -38,6 +38,7 @@ SYMBOLS = [
 
     # ---- HUD ----
     S('g_hud_width', 'Abs32', 0x56ced0, at=0x468823),       # 640.0 reference width of HUD sprites/text
+    S('g_pixel_scale_x', 'Abs32', 0xa5dca0, at=0x4e430c),   # screen width / 640
     S('t_layout_main', 'Abs32', 0x597120, at=0x48b14e),     # single-player HUD layouts, 0xf4 each
     S('t_layout_mp', 'Abs32', 0x597400, at=0x48b154),       # multiplayer HUD layouts, 0xa8 each
     S('fn_osd_init', 'Code', 0x48b0e0),                     # OSD_Main_Initialise: picks the layouts

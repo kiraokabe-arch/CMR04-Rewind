@@ -48,8 +48,7 @@ bool featureWidescreenText(Context& ctx) {
     tx.expect(quadEnd, "c7 80 ?? ?? ?? ?? 00 00 00 00");
     // Characters whose pen x reaches 640 are not queued. Right-aligned text now starts further
     // right, so that test must use the compressed position; without any test, text laid out off
-    // screen fills the queue (2047 characters a frame) and the last text of a busy screen is
-    // dropped (the previous best times on the stage results).
+    // screen would still take room in the queue (2047 characters a frame).
     uint32_t clip = Tx::at(draw, kDraw, 0x50b162);
     tx.expect(clip, "66 3d 80 02 7d");
     uint32_t skip = branchTarget(tx.mem(), clip + 4);

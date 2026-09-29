@@ -6,8 +6,10 @@
 //    left-anchored boxes keep a margin scaled by s, right-anchored ones stay against the right
 //    edge, and the progress bar (drawn in a space as wide as 480*W/H) spans the whole screen.
 #include <cmath>
+#include <cstdio>
 
 #include "../engine/patch.h"
+#include "../engine/scan.h"
 #include "features.h"
 
 namespace rw {
@@ -71,8 +73,27 @@ bool featureWidescreenHud(Context& ctx) {
         ctx.log.line("  %-22s not needed at %dx%d", "WidescreenHud", ctx.screenW, ctx.screenH);
         return false;
     }
-    uint32_t width = tx.sym("g_hud_width"), layout = tx.sym("t_layout_main");
+    uint32_t width = tx.sym("g_hud_width"), layout = tx.sym("t_layout_main"), scaleX = tx.sym("g_pixel_scale_x");
+    if (tx.failed()) return tx.commit();
     tx.writeFloat(width, float(640.0 * s));
+    // The game also multiplies its pixels-per-unit by the same 640 to get the screen width for
+    // full-screen rectangles (text clipping on the results screens, menu viewports, fades). Those
+    // keep 640, or everything right of 640*s is cut off (e.g. the previous best times).
+    uint32_t fullWidth = tx.allocData(4);
+    float w640 = 640.0f;
+    tx.mem().write(fullWidth, &w640, 4);
+    int fullWidthSites = 0;
+    for (const char* between : {"", "89 44 24 10", "0b c1"}) {  // instructions the compiler put in between
+        char text[96];
+        std::snprintf(text, sizeof text, "d9 05 %s %s d8 0d %s", toHex(reinterpret_cast<uint8_t*>(&scaleX), 4).c_str(),
+                      between, toHex(reinterpret_cast<uint8_t*>(&width), 4).c_str());
+        Pattern p;
+        p.parse(text);
+        for (uint32_t va : findAll(tx.mem(), p, 16)) {
+            tx.replaceDword(va + uint32_t(p.size()) - 6, 6, width, fullWidth);
+            ++fullWidthSites;
+        }
+    }
     int changed = 0;
     for (const Field& f : kMainLayout) {
         int32_t cur = layout ? tx.mem().get<int32_t>(layout + f.off) : 0;
@@ -80,7 +101,8 @@ bool featureWidescreenHud(Context& ctx) {
         tx.writeU32(layout + f.off, uint32_t(apply(f, s, aspect)));
     }
     if (tx.commit()) {
-        ctx.log.line("  %-22s scale %.4f%s", "", s, changed ? " (replaced values of an earlier widescreen patch)" : "");
+        ctx.log.line("  %-22s scale %.4f, full screen width at %d sites%s", "", s, fullWidthSites,
+                     changed ? " (replaced values of an earlier widescreen patch)" : "");
         return true;
     }
     return false;
