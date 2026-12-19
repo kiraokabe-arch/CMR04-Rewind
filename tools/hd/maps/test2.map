@@ -1,0 +1,3 @@
+; Test track 2 (CMR04): the scenery of Finland, so that country's map
+include fin.map
+as Test test2

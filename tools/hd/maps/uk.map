@@ -1,0 +1,28 @@
+; United Kingdom (CMR04) <- uk__wales_rally_01 (DiRT Rally 2.0)
+; Slot patterns are CMR04 texture names without ".DDS"; the first matching rule wins.
+
+location uk__wales_rally_01
+folder   Uk
+stages   uk11 uk12 uk13 uk14 uk15 uk16 ukshk uksss
+scale    4
+
+; ---- DR2 materials of this location: a surface takes the one closest to it in colour
+pool road    wal_ral_set*_d
+pool ground  wal_ral_inf_*_d
+pool rock    rock_detail_d wal_ral_inf_17_d
+include presets.inc
+
+; ---- plants: the shape and shading of the original, edge and leaves from DR2 foliage cut-outs
+preset tree      canopy wal_birch_full_01_a_fo_d leaf=44 bark=wal_birch_full_01_a_tr_d stalks=0
+preset treeline  canopy wal_birch_full_01_a_fo_d leaf=24 wood=0 stalks=0
+preset bush      canopy wal_bush_01_b_fo_d leaf=40 bark=wal_birch_full_01_a_tr_d
+cutout tufts gc_billboard_d size=0.3
+
+; ---- this country's own slots (before the shared prefixes)
+BSH_4*      @bush stalks=0       ; twiggy bushes, not grass
+; firs and pines
+TRE_FR*     canopy wal_dougfir_fo_d sprites=0,1 leaf=32 bark=wal_dougfir_tr_01_d stalks=0
+TRE_PN*     canopy wal_dougfir_fo_d sprites=0,1 leaf=32 bark=wal_dougfir_tr_01_d stalks=0
+TS_FIR*     canopy wal_dougfir_fo_d sprites=0,1 leaf=20 wood=0 stalks=0
+
+include common.inc

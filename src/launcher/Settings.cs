@@ -34,6 +34,7 @@ namespace Rewind
         public string HudKey = "F7";
         // Alt+F4 quits; in-game menu for the options that need no restart
         public bool AltF4 = true, Overlay = true;
+        public bool HdTextures = true;
         public string OverlayKey = "F8";
 
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
@@ -63,7 +64,7 @@ namespace Rewind
                 FovAspect = 0, WidescreenHud = false, Grass = 60, Objects = 1, Detail = 1,
                 SplitVertical = false, SplitThree = false, ArrowsTopRight = false,
                 QuickRaceClass = "original", FinishBoxFix = false, SkipIntros = false, XInput = false, StartPauses = false,
-                AltF4 = false, Overlay = false,
+                AltF4 = false, Overlay = false, HdTextures = false,
             };
         }
 
@@ -112,6 +113,7 @@ namespace Rewind
             s.HudNotes = ini.Bool("HUD", "PaceNotes", s.HudNotes);
             s.HudKey = (ini.Str("HUD", "HideKey", s.HudKey) ?? "F7").ToUpperInvariant();
             s.AltF4 = ini.Bool("Gameplay", "AltF4", s.AltF4);
+            s.HdTextures = ini.Bool("Graphics", "HdTextures", s.HdTextures);
             s.Overlay = ini.Bool("Overlay", "Enabled", s.Overlay);
             s.OverlayKey = (ini.Str("Overlay", "Key", s.OverlayKey) ?? "F8").ToUpperInvariant();
             return s;
@@ -176,11 +178,15 @@ namespace Rewind
             b.AppendLine("; key that hides and shows the whole HUD in a race: F1-F12 or none");
             b.AppendLine("HideKey=" + HudKey);
             b.AppendLine();
+            b.AppendLine("[Graphics]");
+            b.AppendLine("; use the files of Rewind\\HD (HD textures built from your own DiRT Rally 2.0) in place of the game's");
+            b.AppendLine("HdTextures=" + (HdTextures ? 1 : 0));
+            b.AppendLine();
             b.AppendLine("[Fixes]");
             b.AppendLine("FinishBoxPerPlayer=" + (FinishBoxFix ? 1 : 0));
             b.AppendLine();
             b.AppendLine("[Controller]");
-            b.AppendLine("; Xbox controllers as gamepads with separate triggers and vibration");
+            b.AppendLine("; Xbox and DualSense controllers as gamepads with separate triggers and vibration");
             b.AppendLine("XInput=" + (XInput ? 1 : 0));
             b.AppendLine("; stick deadzone % (0-40), steering curve (1 = linear, up to 3 = finer near the centre)");
             b.AppendLine("Deadzone=" + Deadzone);

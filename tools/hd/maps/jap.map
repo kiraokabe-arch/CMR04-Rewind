@@ -1,0 +1,30 @@
+; Japan (no DR2 counterpart: Germany, for its tarmac and woods) (CMR04) <- germany__germany_rally_01 (DiRT Rally 2.0)
+; Slot patterns are CMR04 texture names without ".DDS"; the first matching rule wins.
+
+location germany__germany_rally_01
+folder   Jap
+stages   jap11 jap12 jap13 jap14 jap15 jap16 japshk
+scale    4
+
+; ---- DR2 materials of this location: a surface takes the one closest to it in colour
+pool road    ger_ral_set*_d ger_ral_inf_07_d ger_ral_inf_08_d !ger_ral_set2_*_d !ger_ral_set4_01_d
+pool ground  ger_ral_inf_*_d ger_ral_01_vfield_d ger_ral_bank_*_d
+pool rock    ger_ral_inf_07_d ger_ral_inf_08_d
+include presets.inc
+
+; ---- plants: the shape and shading of the original, edge and leaves from DR2 foliage cut-outs
+preset tree      canopy ger_maple_tall_01_b_fo_d leaf=44 bark=ger_maple_tall_01_b_tr_d stalks=0
+preset treeline  canopy ger_maple_tall_01_b_fo_d leaf=24 wood=0 stalks=0
+preset bush      canopy ger_bush_01_b_fo_d leaf=32 bark=ger_maple_tall_01_b_tr_d
+cutout tufts gc_billboard_d size=0.3
+
+; ---- this country's own slots (before the shared prefixes)
+; cedar woods
+TRE_ST*     canopy ger_dougfir_tall_02_a_fo_d sprites=0,1,2,3,5,7,8 leaf=20 wood=0 stalks=0
+TRE_SP*     canopy ger_dougfir_tall_02_a_fo_d sprites=0,1,2,3,5,7,8 leaf=32 bark=ger_dougfir_full_01_b_tr_d stalks=0
+; firs and pines
+TRE_FR*     canopy ger_dougfir_tall_02_a_fo_d sprites=0,1,2,3,5,7,8 leaf=32 bark=ger_dougfir_full_01_b_tr_d stalks=0
+TRE_PN*     canopy ger_dougfir_tall_02_a_fo_d sprites=0,1,2,3,5,7,8 leaf=32 bark=ger_dougfir_full_01_b_tr_d stalks=0
+TS_FIR*     canopy ger_dougfir_tall_02_a_fo_d sprites=0,1,2,3,5,7,8 leaf=20 wood=0 stalks=0
+
+include common.inc

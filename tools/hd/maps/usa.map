@@ -1,0 +1,26 @@
+; USA (CMR04) <- usa__usa_rally_01 (DiRT Rally 2.0)
+; Slot patterns are CMR04 texture names without ".DDS"; the first matching rule wins.
+
+location usa__usa_rally_01
+folder   Usa
+stages   usa11 usa12 usa13 usa14 usa15 usa16 usashk usasss
+scale    4
+
+; ---- DR2 materials of this location: a surface takes the one closest to it in colour
+pool road    usa_ral_set*_d !usa_ral_set3_03_d !usa_ral_set4_*_d
+pool ground  usa_ral_inf_0[1238]_d usa_ral_set1_03_d usa_ral_set1_08_d usa_ral_set2_03_d usa_ral_set2_08_d usa_ral_fea_07_d
+pool rock    usa_ral_rock_d rock_detail_d usa_ral_fea_07_d
+include presets.inc
+
+; ---- plants: the shape and shading of the original, edge and leaves from DR2 foliage cut-outs
+preset tree      canopy douglas_fir_01_fo_d sprites=0,1 leaf=32 bark=douglas_fir_01_tr_d stalks=0
+preset treeline  canopy douglas_fir_01_fo_d sprites=0,1 leaf=20 wood=0 stalks=0
+preset bush      canopy hawthorn_bush_01_aut_fo_d sprites=0,1 leaf=40 bark=douglas_fir_01_tr_d
+cutout tufts gc_billboard_d size=0.3
+
+; ---- this country's own slots (before the shared prefixes)
+; birches and other broadleaved trees (the rest are firs and pines)
+TRE_BH*     canopy birch_03_aut_fo_d leaf=44 bark=birch_01_tr_d stalks=0
+TRE_SB*     canopy birch_03_aut_fo_d leaf=44 bark=birch_01_tr_d stalks=0
+
+include common.inc

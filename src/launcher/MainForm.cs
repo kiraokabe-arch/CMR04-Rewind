@@ -9,7 +9,7 @@ using System.Windows.Forms;
 
 namespace Rewind
 {
-    class MainForm : Form
+    partial class MainForm : Form
     {
         string dir;
         Settings s = new Settings();
@@ -59,6 +59,7 @@ namespace Rewind
             SetFolder(d);
             Shown += (o, e) =>
             {
+                FormClosing += (o2, e2) => hdCancel = true;
                 if (CaptureDir != null) CaptureTabs();
                 else if (Prefs.CheckUpdates()) Updates.CheckAsync(this, ShowUpdate);
             };
@@ -123,6 +124,7 @@ namespace Rewind
             BuildSplitTab(NewTab(tabs, "tabSplit"));
             BuildGameTab(NewTab(tabs, "tabGame"));
             BuildControllerTab(NewTab(tabs, "tabController"));
+            BuildHdTab(NewTab(tabs, "tabHd"));
             BuildInfoTab(NewTab(tabs, "tabInfo"));
 
             Text_(this, T.S("presets"), 16, 512, 60);
@@ -409,6 +411,7 @@ namespace Rewind
             finish.Checked = s.FinishBoxFix;
             windowCombo.SelectedIndex = Math.Max(0, Array.IndexOf(WindowValues, s.Window));
             introCheck.Checked = s.SkipIntros;
+            hdCheck.Checked = s.HdTextures;
             padCheck.Checked = s.XInput;
             deadzoneBar.Value = Math.Max(0, Math.Min(30, s.Deadzone));
             curveBar.Value = (int)Math.Round(s.SteeringCurve * 10);
@@ -454,6 +457,7 @@ namespace Rewind
             s.FinishBoxFix = finish.Checked;
             if (windowCombo.SelectedIndex >= 0) s.Window = WindowValues[windowCombo.SelectedIndex];
             s.SkipIntros = introCheck.Checked;
+            s.HdTextures = hdCheck.Checked;
             s.XInput = padCheck.Checked;
             s.Deadzone = deadzoneBar.Value;
             s.SteeringCurve = curveBar.Value / 10.0;
@@ -536,6 +540,7 @@ namespace Rewind
             }
             Fill();
             RefreshStatus();
+            RefreshHd();
         }
 
         void RefreshStatus()
@@ -679,6 +684,15 @@ namespace Rewind
         }
 
         public static void SaveFolder(string dir) { Write("folder.txt", dir); }
+
+        // The user's DiRT Rally 2.0 folder, for the HD textures.
+        public static string Dr2Folder()
+        {
+            string p = Path.Combine(Folder, "dr2.txt");
+            return File.Exists(p) ? File.ReadAllText(p).Trim() : null;
+        }
+
+        public static void SaveDr2Folder(string dir) { Write("dr2.txt", dir); }
 
         public static void LoadLanguage()
         {

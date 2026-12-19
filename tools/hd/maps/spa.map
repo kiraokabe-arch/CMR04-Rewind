@@ -1,0 +1,115 @@
+; Spain (CMR04) <- Spain rally (DiRT Rally 2.0)
+; Slot patterns are CMR04 texture names without ".DDS"; the first matching rule wins.
+
+location spain__spain_rally_01
+folder   Spa
+stages   spa11 spa12 spa13 spa14 spa15 spa16 spashk
+scale    4
+
+; ---- DR2 materials. A surface keeps the layout and colours of the original (painted lines,
+; drains, transitions between ground types); its texel noise is dropped and the DR2 material
+; shows through at its own scale.
+preset asphalt   blend spn_ral_set3_04_d    repeat=1 crossover=0.5 reach=6 clean=1 strength=2.2 relief=1.0
+preset tarmac    blend spn_ral_set1_02_d    repeat=1 crossover=0.5 reach=6 clean=1 strength=2.2 relief=1.0
+preset concrete  blend spn_ral_inf_08_d     repeat=1 crossover=0.5 reach=6 clean=1 strength=1.6 relief=0.8
+preset gravel    blend spn_ral_inf_03_d     repeat=1 crossover=0.8 reach=10 clean=1 strength=1.2 relief=0.5
+preset grass     blend spn_ral_inf_01_d     repeat=1 crossover=0.8 reach=10 clean=1 strength=1.3 relief=0.9
+preset soil      blend spn_ral_fea_01_a_d   repeat=1 crossover=0.8 reach=10 clean=1 strength=1.2 relief=0.6
+preset rock      blend spn_ral_vista_rock_d repeat=1 crossover=0.6 reach=6 clean=1 strength=0.6 relief=0.4
+; walls and bridges have their own stones drawn in: only the grain of the stone is added
+preset stone     blend spn_ral_vista_rock_d repeat=2 crossover=0.5 reach=1.5 strength=0.6 relief=0.3
+preset scrub     blend carpet:spn_maple_bush_01_a_fo_d leaf=10 crossover=0.8 reach=10 clean=1 strength=1.2
+; plants: the shape and shading of the original, edge and leaves from DR2 foliage cut-outs
+; (numbers: python tools/hd/build.py ... --preview DIR --catalog <atlas>; leaf = cluster size in texels)
+preset stalks    tufts gc_billboard_d sprites=13,4,18,23,8 size=0.3
+preset tree      canopy spn_tree_olive_a_d sprites=0,1,2,4,5,7,10
+preset bush      canopy spn_maple_bush_01_a_fo_d
+
+; ---- start and finish areas: the same road and ground as the rest of the stage
+SL_*_G1     @grass
+FL_*_G1     @grass
+SL_*_G?     @asphalt
+FL_*_G?     @asphalt
+
+; ---- plants
+; grass and dry stalk cards
+DRY         tufts gc_billboard_d sprites=13,29,30,32,18,23 size=0.25
+GR2AX       @stalks
+HF1BX       @stalks
+GR_SP*      @stalks
+MD1?X       @stalks
+SF_1?X      @stalks
+; whole trees and the tree line behind the road
+TRE_*B      @tree leaf=22
+TRS_*       @tree leaf=12 wood=0
+; branch cards of the trees, with their bark strip
+TRE_*A      canopy spn_tree_olive_a_d sprites=10,11,12,13 leaf=20 bark=spn_tree_olive_a_01_tr_d
+; branch cards of the bushes, then whole bushes, hedges and loose foliage
+BSH_*A      @bush sprites=8,9,10,11,12,13,14 leaf=20 bark=spn_bush_01_a_tr_d
+BSH_*       @bush leaf=24 wood=0
+HDG_*       @bush leaf=14 wood=0
+GEN_FOL*    @bush leaf=14
+; trunks
+WA_S3*      blend spn_tree_pine_tr_01_d repeat=1 crossover=0.6 reach=6 clean=1 strength=1.2 relief=0.8
+
+; ---- roads
+T_DN*       @asphalt
+TDN_*       @asphalt
+T_MN*       @asphalt
+TMN_*       @asphalt
+TM_DL*      @asphalt
+T_LW*       @tarmac
+TLW_*       @tarmac
+T_RN*       @concrete
+TRN_*       @concrete
+BT_T*       @concrete
+DT_*        @concrete
+
+; ---- rock faces, banks and boulders: pale limestone; cut-stone banks
+BK_AR*      @stone
+BK_*        @rock
+RK_*        @rock
+RCT_*       @rock
+ROC_*       @rock
+
+; ---- ground
+; scrub seen from above is a carpet of DR2 leaf clusters
+RH_A        @scrub
+RT_ML2      @scrub
+RTAA_HFB    @scrub
+; pale stony soil and gravel
+GR_2*       @gravel
+GR2BCCTX    @gravel
+G_RTDKF*    @gravel
+RH_*        @gravel
+DH_GN*      @gravel
+SCH_GR*     @gravel
+PM_*        @gravel
+SID_TRK     @gravel
+LAST_1      @gravel
+MRG_LAST    @gravel
+; ploughed and bare earth
+MUD*        @soil
+; grass, dry grass and their edges with the gravel
+GR_1        @grass
+HF*         @grass
+G_*         @grass
+GTWMD*      @grass
+MD*         @grass
+ML*         @grass
+MT_*        @grass
+SF*         @grass
+TNL_M       @grass
+
+; ---- dry-stone and concrete walls, bridges, kerbs
+WAL_CN[12]* @concrete
+WAL_CUT*    @concrete
+WAL_*       @stone
+BRG_*       @stone
+TUN_A       @stone
+TUR_RET*    @stone
+STP_*       @stone
+
+; ---- everything else (buildings, signs, banners, barriers, service area, people, horizon):
+; no DR2 counterpart with the same layout, so only enlarged, and twice is all an enlargement gives
+*           upscale scale=2

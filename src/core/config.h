@@ -58,8 +58,10 @@ struct Config {
     int quickRaceClass = kQrRandom;  // [Gameplay] QuickRaceClass
     bool fixFinishBox = true;    // [Fixes] FinishBoxPerPlayer
     bool altF4 = true;           // [Gameplay] AltF4: Alt+F4 (and closing the window) quits the game
+    bool hdTextures = true;      // [Graphics] HdTextures: use the files of Rewind\HD in place of the game's own
     bool overlay = true;         // [Overlay] Enabled: in-game menu for the options that need no restart
     int overlayKey = 0x42;       // [Overlay] Key: DirectInput code of the key that opens it (F8)
+    uint32_t heapExtra = 0;      // set at run time: bytes the files of Rewind\HD need in the game's memory
     InputConfig input;           // [Controller]
     bool log = true;             // [Debug] Log
 

@@ -1,0 +1,24 @@
+; Australia (CMR04) <- australia__australia_rally_01 (DiRT Rally 2.0)
+; Slot patterns are CMR04 texture names without ".DDS"; the first matching rule wins.
+
+location australia__australia_rally_01
+folder   Aus
+stages   aus11 aus12 aus13 aus14 aus15 aus16 ausshk aussss
+scale    4
+
+; ---- DR2 materials of this location: a surface takes the one closest to it in colour
+pool road    aus_ral_set*_d
+pool ground  aus_ral_inf_*_d
+pool rock    aus_ral_fea_07_d aus_ral_set3_08_d aus_ral_set1_06_d aus_ral_inf_07_d
+include presets.inc
+
+; ---- plants: the shape and shading of the original, edge and leaves from DR2 foliage cut-outs
+preset tree      canopy aus_eucalyptus_01_fo_d leaf=20 bark=aus_eucalyptus_01_tr_d stalks=0
+preset treeline  canopy aus_eucalyptus_01_fo_d leaf=12 wood=0 stalks=0
+preset bush      canopy aus_bush_02_a_fo_d leaf=20 bark=aus_eucalyptus_01_tr_d
+cutout tufts gc_billboard_d size=0.3
+
+; ---- this country's own slots (before the shared prefixes)
+BSH_BB*     upscale scale=2      ; tussocks: blades of grass (and strips of bark) on one sheet
+
+include common.inc

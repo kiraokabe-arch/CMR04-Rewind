@@ -1,0 +1,27 @@
+; Finland (CMR04) <- finland__finland_rally_01 (DiRT Rally 2.0)
+; Slot patterns are CMR04 texture names without ".DDS"; the first matching rule wins.
+
+location finland__finland_rally_01
+folder   Fin
+stages   fin11 fin12 fin13 fin14 fin15 fin16 finshk
+scale    4
+
+; ---- DR2 materials of this location: a surface takes the one closest to it in colour
+pool road    fin_ral_set*_d !fin_ral_set3_03_d
+pool ground  fin_ral_inf_*_d fin_ral_set1_0[123]_d fin_ral_set2_03_d !fin_ral_inf_03_d !fin_ral_inf_04_d
+pool rock    fin_ral_set1_03_d fin_ral_set2_03_d fin_ral_inf_07_d
+include presets.inc
+
+; ---- plants: the shape and shading of the original, edge and leaves from DR2 foliage cut-outs
+preset tree      canopy fin_dougfir_tall_02_a_fo_d sprites=0,1,2,3,5,7,8 leaf=32 bark=fin_dougfir_tall_02_a_tr_d stalks=0
+preset treeline  canopy fin_dougfir_tall_02_a_fo_d sprites=0,1,2,3,5,7,8 leaf=20 wood=0 stalks=0
+preset bush      canopy fin_bush_01_b_fo_d leaf=40 bark=fin_dougfir_tall_02_a_tr_d
+cutout tufts gc_billboard_d size=0.3
+
+; ---- this country's own slots (before the shared prefixes)
+; birches and other broadleaved trees (the rest are pines and spruces)
+TRE_BR*     canopy fin_birch_01_fo_d leaf=44 bark=fin_birch_full_01_a_tr_d stalks=0
+TRE_BM*     canopy fin_birch_01_fo_d leaf=44 bark=fin_birch_full_01_a_tr_d stalks=0
+TRE_DC*     canopy fin_birch_01_fo_d leaf=44 bark=fin_birch_full_01_a_tr_d stalks=0
+
+include common.inc

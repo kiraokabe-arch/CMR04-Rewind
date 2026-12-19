@@ -1,0 +1,3 @@
+; Test track 5 (CMR04): the scenery of Sweden, so that country's map
+include swe.map
+as Test test5

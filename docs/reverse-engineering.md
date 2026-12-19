@@ -131,3 +131,31 @@ Tools: `python tools/cmr4re.py dis|xref|imm|str|dump ...` (see the script header
 `Data\Strings\*.Lng`: `"LANG"`, version, count at `+8`, then `count` offsets relative to the
 end of the table, then zero-terminated strings. The id is the index (e.g. `0x4d4` = `1st`,
 `0x29c` = `1ST PLACE`, `0x390` = `Rally Results`). The game fetches strings with `0x5375b0(id)`.
+
+## Track files and textures
+
+- A stage is `Data\Tracks\<country>\<stage>` with `.BGX` (geometry and data), `.TBF` (textures),
+  `.PFX` (people and effects), `.CAM`. All three big ones are `BIGF` containers (`Source\Common\BigFile.cpp`):
+  `"BIGF"`, count, header size (rounded up to the alignment), alignment `0x40`, 20 signature bytes,
+  then 24-byte entries: `name[16]`, size, offset from the end of the header. Data is padded with `?`.
+  `tools/hd/bigf.py` reads and writes them; rewriting any original `.TBF` gives the same bytes.
+- A `.TBF` holds plain DDS files with mip chains: 5032 distinct textures over all stages, DXT1
+  (3822), DXT5 (1126), DXT3 (84), mostly 128 or 256 px, 82 at 512, one at 1024. Names are shared by
+  the stages of a country. Prefixes: `T_`/`TDN_`/`RD_` road, `GR_`/`HF_`/`MD_` ground, `BK_` rock,
+  `TRE_`/`TRS_` trees, `BSH_`/`HDG_` bushes, `SL_`/`FL_` per-stage maps, `CS_` service area.
+- The game opens them with `CreateFileA` (the `.tbf` path is built at `0x50c430`, `.bgx` at
+  `0x50c3d0`, from `\data\tracks\%s\`). Rewind hooks that import to serve files from `Rewind\HD`.
+- Texture upload `0x524830` (called from `0x524e20`) copies each mip level using the width and
+  height of the Direct3D surface it locked, `(w/4)·(h/4)` blocks of 8 or 16 bytes for DXT, so the
+  size of a texture is not fixed by the code.
+
+## Memory
+
+- The game allocates everything from one block taken at start: `0x5365b0` (called once from
+  `0x5027ea`) gets its parameters from `0x5364e0` and the size from the immediate at `0x5027df`,
+  `mov [esp+120h], 5500000h` (85 MiB). Allocator `0x535e90`, free `0x536290`; the largest
+  request it accepts is `[0xae48ac]`.
+- Stage files are read whole into that block by `0x50b9e0` (open `0x5026d0`, allocate, read
+  `0x515d60`). The result is not checked: when the allocation fails the next use of the buffer
+  (`0x536bf0`, which tests the `BIGF` magic) crashes at `0x536bf4`. A 58 MB `.TBF` does this, so
+  Rewind enlarges the block by what the files of `Rewind\HD` need.

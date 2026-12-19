@@ -112,6 +112,7 @@ Config Config::load(const std::wstring& ini) {
     c.quickRaceClass = parseClass(readString(ini, L"Gameplay", L"QuickRaceClass"), c.quickRaceClass);
     c.fixFinishBox = readBool(ini, L"Fixes", L"FinishBoxPerPlayer", c.fixFinishBox);
     c.altF4 = readBool(ini, L"Gameplay", L"AltF4", c.altF4);
+    c.hdTextures = readBool(ini, L"Graphics", L"HdTextures", c.hdTextures);
     c.overlay = readBool(ini, L"Overlay", L"Enabled", c.overlay);
     c.overlayKey = parseKey(readString(ini, L"Overlay", L"Key"), c.overlayKey);
     if (!c.overlayKey) c.overlay = false;
@@ -149,6 +150,7 @@ Config Config::vanilla() {
     c.input.startPauses = false;
     c.input.hudKey = 0;
     c.altF4 = false;
+    c.hdTextures = false;
     c.overlay = false;
     return c;
 }

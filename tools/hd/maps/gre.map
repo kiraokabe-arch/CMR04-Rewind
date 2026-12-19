@@ -1,0 +1,27 @@
+; Greece (CMR04) <- greece__greece_rally_01 (DiRT Rally 2.0)
+; Slot patterns are CMR04 texture names without ".DDS"; the first matching rule wins.
+
+location greece__greece_rally_01
+folder   Gre
+stages   gre11 gre12 gre13 gre14 gre15 gre16 greshk
+scale    4
+
+; ---- DR2 materials of this location: a surface takes the one closest to it in colour
+pool road    gre_ral_set*_d
+pool ground  gre_ral_inf_*_d !gre_ral_inf_09_d
+pool rock    gre_ral_rck_*_d gre_ral_inf_09_d rock_detail_d
+include presets.inc
+
+; ---- plants: the shape and shading of the original, edge and leaves from DR2 foliage cut-outs
+preset tree      canopy gre_olive_tree_01_fo_d sprites=0,1,2,3,4,5 leaf=40 bark=gre_olive_tree_b_01_tr_d stalks=0
+preset treeline  canopy gre_olive_tree_01_fo_d sprites=0,1,2,3,4,5 leaf=24 wood=0 stalks=0
+preset bush      canopy gre_bush_leaf_01_b_fo_d leaf=28 bark=gre_olive_tree_b_01_tr_d
+cutout tufts gc_billboard_d size=0.3
+
+; ---- this country's own slots (before the shared prefixes)
+; firs and pines
+TRE_FR*     canopy gre_dougfir_fo_01_b_d sprites=0,1 leaf=32 bark=gre_dougfir_tr_01_d stalks=0
+TRE_PN*     canopy gre_dougfir_fo_01_b_d sprites=0,1 leaf=32 bark=gre_dougfir_tr_01_d stalks=0
+TS_FIR*     canopy gre_dougfir_fo_01_b_d sprites=0,1 leaf=20 wood=0 stalks=0
+
+include common.inc

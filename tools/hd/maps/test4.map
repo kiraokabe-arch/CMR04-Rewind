@@ -1,0 +1,3 @@
+; Test track 4 (CMR04): the scenery of Spain, so that country's map
+include spa.map
+as Test test4

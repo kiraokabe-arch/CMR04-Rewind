@@ -20,16 +20,21 @@ set "CORE=src\core\config.cpp src\core\log.cpp src\core\live.cpp src\core\rewind
 set "CFLAGS=/nologo /std:c++17 /O2 /MT /W4 /WX /EHsc /utf-8 /DWIN32_LEAN_AND_MEAN /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS"
 
 echo [1/3] dinput8.dll
-cl %CFLAGS% /LD /Fo"out\obj\dll\\" %CORE% src\core\dllmain.cpp src\core\regshim.cpp src\core\display.cpp src\core\quit.cpp src\core\input\*.cpp src\core\overlay\*.cpp /Fe"out\dinput8.dll" /link /DEF:src\core\dinput8.def /NOIMPLIB /NOEXP /MAP:out\dinput8.map advapi32.lib user32.lib gdi32.lib dxguid.lib >out\build-dll.log || ( type out\build-dll.log & goto :fail )
+cl %CFLAGS% /LD /Fo"out\obj\dll\\" %CORE% src\core\dllmain.cpp src\core\regshim.cpp src\core\display.cpp src\core\quit.cpp src\core\files.cpp src\core\input\*.cpp src\core\overlay\*.cpp /Fe"out\dinput8.dll" /link /DEF:src\core\dinput8.def /NOIMPLIB /NOEXP /MAP:out\dinput8.map advapi32.lib user32.lib gdi32.lib dxguid.lib hid.lib setupapi.lib >out\build-dll.log || ( type out\build-dll.log & goto :fail )
 echo [2/3] RewindTest.exe
 cl %CFLAGS% /Fo"out\obj\test\\" %CORE% src\test\RewindTest.cpp /Fe"out\RewindTest.exe" advapi32.lib >out\build-test.log || ( type out\build-test.log & goto :fail )
 
 echo [3/3] CMR04Rewind.exe
+rem the map files of the HD textures travel inside the launcher
+set "MAPS="
+for %%F in (tools\hd\maps\*.map tools\hd\maps\*.inc) do call set "MAPS=%%MAPS%% /resource:%%F,hd.%%~nxF"
 set "CSC=%VS%\MSBuild\Current\Bin\Roslyn\csc.exe"
 set "REF=%ProgramFiles(x86)%\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8.1"
 if not exist "%REF%\mscorlib.dll" set "REF=%ProgramFiles(x86)%\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8"
 if not exist "%REF%\mscorlib.dll" set "REF=%WINDIR%\Microsoft.NET\Framework\v4.0.30319"
-"%CSC%" /nologo /noconfig /nostdlib+ /target:winexe /platform:x86 /optimize+ /warnaserror+ /langversion:7.3 /reference:"%REF%\mscorlib.dll" /reference:"%REF%\System.dll" /reference:"%REF%\System.Core.dll" /reference:"%REF%\System.Drawing.dll" /reference:"%REF%\System.Windows.Forms.dll" /win32manifest:src\launcher\app.manifest /resource:out\dinput8.dll,Rewind.core.dll /out:out\CMR04Rewind.exe src\launcher\*.cs >out\build-launcher.log || ( type out\build-launcher.log & goto :fail )
+"%CSC%" /nologo /noconfig /nostdlib+ /target:winexe /platform:x86 /optimize+ /warnaserror+ /langversion:7.3 /reference:"%REF%\mscorlib.dll" /reference:"%REF%\System.dll" /reference:"%REF%\System.Core.dll" /reference:"%REF%\System.Drawing.dll" /reference:"%REF%\System.Windows.Forms.dll" /reference:"%REF%\System.Numerics.dll" /win32manifest:src\launcher\app.manifest /resource:out\dinput8.dll,Rewind.core.dll %MAPS% /out:out\CMR04Rewind.exe src\launcher\*.cs src\launcher\hd\*.cs >out\build-launcher.log || ( type out\build-launcher.log & goto :fail )
+rem the HD texture converter works on large pictures: let the 32-bit launcher use 4 GB
+editbin /nologo /LARGEADDRESSAWARE out\CMR04Rewind.exe >>out\build-launcher.log || ( type out\build-launcher.log & goto :fail )
 
 echo Build OK
 popd

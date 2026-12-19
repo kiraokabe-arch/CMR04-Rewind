@@ -1,0 +1,3 @@
+; Test track 1 (CMR04): the scenery of United Kingdom, so that country's map
+include uk.map
+as Test test1

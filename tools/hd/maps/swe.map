@@ -1,0 +1,26 @@
+; Sweden (CMR04) <- sweden__sweden_rally_01 (DiRT Rally 2.0)
+; Slot patterns are CMR04 texture names without ".DDS"; the first matching rule wins.
+
+location sweden__sweden_rally_01
+folder   Swe
+stages   swe11 swe12 swe13 swe14 swe15 swe16 sweshk swesss
+scale    4
+
+; ---- DR2 materials of this location: a surface takes the one closest to it in colour
+pool road    swe_ral_set*_d
+pool ground  swe_ral_inf_*_d swe_ral_land_01_d
+pool rock    swe_ral_feature_02_d swe_ral_inf_01_d swe_ral_land_01_d swe_ral_set2_03_d
+include presets.inc
+; snow has hardly any grain of its own: the drawing of the slot (drifts, ruts, bare patches) is kept sharper
+preset ground    blend pool:ground repeat=1 crossover=0.4 reach=10 strength=1.1 relief=0.6
+
+; ---- plants: the shape and shading of the original, edge and leaves from DR2 foliage cut-outs
+preset tree      canopy swe_fir_snow_fo_01_d sprites=0,1,2,3,5,7,8 leaf=28 bark=swe_fir_snow_02_tr_d pale=0 stalks=0
+preset treeline  canopy swe_fir_snow_fo_01_d sprites=0,1,2,3,5,7,8 leaf=18 wood=0 stalks=0 pale=0
+preset bush      canopy swe_tree_01_c_fo_d leaf=20 bark=swe_fir_snow_02_tr_d
+; no `cutout`: what stands in the snow here is bare twigs, not grass
+
+; ---- this country's own slots (before the shared prefixes)
+TRE_WB*     upscale scale=2      ; winter birch: bare boughs under snow, no leaves to draw
+
+include common.inc

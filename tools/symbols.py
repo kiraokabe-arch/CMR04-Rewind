@@ -108,4 +108,7 @@ SYMBOLS = [
     # ---- quitting ----
     S('g_quit', 'Abs32', 0xa5dec0, at=0x4c54e0),            # set by the menu's Quit; the main loop then shuts down
     S('g_restart', 'Abs32', 0xa5dec4, at=0x4d1ab4),         # non-zero: restart instead of quitting
+
+    # ---- memory ----
+    S('site_heap_size', 'Code', 0x5027df, wild=(7, 4)),     # mov [esp+120h], 5500000h: size of the game's memory arena
 ]
