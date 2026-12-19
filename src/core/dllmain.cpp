@@ -3,11 +3,13 @@
 // applies the options of CMR04Rewind.ini before the game code starts.
 #include <windows.h>
 
+#include <cstdio>
 #include <ctime>
 #include <string>
 
 #include "config.h"
 #include "display.h"
+#include "files.h"
 #include "engine/memory.h"
 #include "engine/symbols.h"
 #include "input/input.h"
@@ -58,6 +60,31 @@ void gameResolution(int& w, int& h) {
 rw::ProcessMemory* g_mem = nullptr;
 rw::LiveSites g_live;
 
+// The game is built with Intel's OpenMP runtime of 2003, which starts one worker thread per
+// logical processor and keeps them spinning (Sleep(0) in a loop) between parallel sections.
+// With 16 logical processors that is 15 threads at full load doing nothing, and the game's own
+// threads, the renderer and Windows are left to fight for what is left. Before the runtime
+// starts (it reads these at its first parallel section), the workers are told to sleep as soon
+// as they have nothing to do, and there are no more of them than the game ever had in mind.
+// Values the user has set in the environment are left alone.
+const char* tameOpenMp() {
+    static char line[96];
+    char value[32];
+    bool block = GetEnvironmentVariableA("KMP_BLOCKTIME", value, sizeof value) == 0;
+    bool count = GetEnvironmentVariableA("OMP_NUM_THREADS", value, sizeof value) == 0;
+    SYSTEM_INFO si;
+    GetSystemInfo(&si);
+    int threads = int(si.dwNumberOfProcessors) < 4 ? int(si.dwNumberOfProcessors) : 4;
+    if (block) SetEnvironmentVariableA("KMP_BLOCKTIME", "0");
+    if (count) SetEnvironmentVariableA("OMP_NUM_THREADS", std::to_string(threads).c_str());
+    char kept[32] = "", sleep[32] = "";
+    GetEnvironmentVariableA("OMP_NUM_THREADS", kept, sizeof kept);
+    GetEnvironmentVariableA("KMP_BLOCKTIME", sleep, sizeof sleep);
+    snprintf(line, sizeof line, "%s worker threads of %lu processors, idle after %s ms%s", kept, si.dwNumberOfProcessors, sleep,
+             block && count ? "" : " (partly set by the user)");
+    return line;
+}
+
 void startInGame() {
     HMODULE game = GetModuleHandleW(nullptr);
     auto* memory = new rw::ProcessMemory(game);
@@ -95,10 +122,23 @@ void startInGame() {
             g_live.screenW = w;
             g_live.screenH = h;
         }
+        bool hd = cfg.hdTextures && rw::hasFileOverrides(dir);
+        if (hd) cfg.heapExtra = rw::fileOverridesMemory(dir);
         rw::RunResult r = rw::run(mem, cfg, log, w, h, live);
+        log.line("  %-22s OK (%s)", "GameThreads", tameOpenMp());
+        // When no message reaches the game for 5 seconds (menus with no mouse or keyboard input,
+        // a race on a controller), Windows takes the window for hung although the game asks for
+        // messages every frame, and puts a "ghost" copy in its place for a moment: the window is
+        // hidden and shown again, and the screen goes black, every 5-6 seconds.
+        DisableProcessWindowsGhosting();
+        log.line("  %-22s OK", "NoGhostWindow");
         if (r.compatible && cfg.width) {
             bool ok = rw::installResolutionShim(game, cfg.width, cfg.height);
             log.line("  %-22s %s (%dx%d)", "Resolution", ok ? "OK" : "SKIPPED: import not found", cfg.width, cfg.height);
+        }
+        if (r.compatible && hd) {
+            bool ok = rw::installFileOverrides(game, dir, cfg.log ? dir + L"CMR04Rewind.log" : L"");
+            log.line("  %-22s %s", "HdTextures", ok ? "OK (files of Rewind\\HD replace the game's own)" : "SKIPPED: import not found");
         }
         if (r.compatible && (cfg.altF4 || cfg.overlay)) {
             // with the menu the hook is always there, so Alt+F4 can be turned on in the game
@@ -118,7 +158,7 @@ void startInGame() {
         }
         if (cfg.overlay)
             log.line("  %-22s %s", "InGameMenu", overlay ? "OK (menu key, or Back + Start on a controller)" : "SKIPPED");
-        log.line("  %-22s %s", "Controller", cfg.input.xinput ? "Xbox controllers as DirectInput gamepads" : "off");
+        log.line("  %-22s %s", "Controller", cfg.input.xinput ? "Xbox and DualSense controllers as DirectInput gamepads" : "off");
         log.line("Done: %d features applied, %d not applied.", r.applied, r.skipped);
     }
     // after the log above is closed: the input layer appends to the same file

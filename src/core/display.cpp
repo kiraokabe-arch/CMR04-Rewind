@@ -3,7 +3,8 @@
 //  - gives the game window the right style and size when it is created (CreateWindowExA) and
 //    keeps it when the game restyles it (SetWindowLongA / SetWindowPos);
 //  - turns the device into a windowed one (IDirect3D9::CreateDevice and
-//    IDirect3DDevice9::Reset, hooked in their virtual tables, so it works with any d3d9.dll).
+//    IDirect3DDevice9::Reset, hooked in their virtual tables, so it works with any d3d9.dll);
+//  - lets through to the game only the WM_SIZE messages that change something (windowProc).
 // The same device hooks hand the device to the in-game menu, in every mode.
 #include "display.h"
 
@@ -21,6 +22,9 @@ WindowMode g_mode = WindowMode::Fullscreen;
 bool g_overlay = false;
 int g_w = 0, g_h = 0;  // back buffer size (the game resolution)
 HWND g_window = nullptr;
+WNDPROC g_gameProc = nullptr;           // the game's own window procedure, under windowProc
+WPARAM g_sizeType = WPARAM(-1);         // the last WM_SIZE the game was given
+LPARAM g_size = -1;
 
 using CreateWindowExA_t = HWND(WINAPI*)(DWORD, LPCSTR, LPCSTR, DWORD, int, int, int, int, HWND, HMENU, HINSTANCE, LPVOID);
 using SetWindowLongA_t = LONG(WINAPI*)(HWND, int, LONG);
@@ -63,6 +67,22 @@ RECT windowRect(HWND near_) {
     return {x, y, x + w, y + h};
 }
 
+// Windows redraws the frame of the game window with SetWindowPos(SWP_NOSIZE | SWP_NOMOVE |
+// SWP_FRAMECHANGED) when it puts a ghost window in its place and back (dllmain.cpp turns that
+// off), and so does Direct3D after a reset. Windows sends a WM_SIZE of the same size each time, and the game answers
+// every WM_SIZE by setting the display mode again: a Direct3D reset, the screen black for a
+// moment, every six seconds. In exclusive fullscreen, which the game was written for, no such
+// WM_SIZE came. Here a WM_SIZE reaches the game only when it changes something: a new size, or
+// the window minimized or restored.
+LRESULT CALLBACK windowProc(HWND wnd, UINT msg, WPARAM w, LPARAM l) {
+    if (msg == WM_SIZE) {
+        if (w == g_sizeType && l == g_size) return 0;
+        g_sizeType = w;
+        g_size = l;
+    }
+    return CallWindowProcA(g_gameProc, wnd, msg, w, l);
+}
+
 HWND WINAPI createWindowHook(DWORD ex, LPCSTR cls, LPCSTR title, DWORD style, int x, int y, int w, int h, HWND parent,
                              HMENU menu, HINSTANCE inst, LPVOID param) {
     bool main = !parent && !g_window && (style & WS_POPUP);
@@ -76,7 +96,12 @@ HWND WINAPI createWindowHook(DWORD ex, LPCSTR cls, LPCSTR title, DWORD style, in
         h = r.bottom - r.top;
     }
     HWND wnd = g_createWindow(ex, cls, title, style, x, y, w, h, parent, menu, inst, param);
-    if (main && wnd) g_window = wnd;
+    if (main && wnd) {
+        g_window = wnd;
+        // SetWindowLongA of this module: the game's own import of it is the hook below
+        g_gameProc = reinterpret_cast<WNDPROC>(GetWindowLongA(wnd, GWL_WNDPROC));
+        if (g_gameProc) SetWindowLongA(wnd, GWL_WNDPROC, reinterpret_cast<LONG>(&windowProc));
+    }
     return wnd;
 }
 
@@ -84,6 +109,11 @@ LONG WINAPI setWindowLongHook(HWND wnd, int index, LONG value) {
     if (wnd && wnd == g_window) {
         if (index == GWL_STYLE) value = LONG(windowStyle());
         if (index == GWL_EXSTYLE) value &= ~WS_EX_TOPMOST;
+        if (index == GWL_WNDPROC && g_gameProc) {  // the game replaces its own procedure: windowProc stays in front
+            LONG old = reinterpret_cast<LONG>(g_gameProc);
+            g_gameProc = reinterpret_cast<WNDPROC>(value);
+            return old;
+        }
     }
     return g_setWindowLong(wnd, index, value);
 }
