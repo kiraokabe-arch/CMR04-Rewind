@@ -7,6 +7,8 @@
 // CreateEffect with constant / periodic / condition effects and DIPROP_AUTOCENTER / FFGAIN.
 // The wrapper below implements exactly that surface for a virtual device fed by XInput, and
 // hides the Windows DirectInput view of the same controllers (device path contains "IG_").
+// DualSense controllers (read through HID, dualsense.cpp) are shown the same way, after the
+// XInput slots.
 #define DIRECTINPUT_VERSION 0x0800
 #include "input.h"
 
@@ -22,6 +24,7 @@
 
 #include "../overlay/overlay.h"
 #include "../quit.h"
+#include "dualsense.h"
 
 namespace rw {
 
@@ -68,13 +71,22 @@ bool loadXInput() {
     return false;
 }
 
-bool padConnected(DWORD slot) {
+// Slots 0-3 are XInput, the ones after them DualSense controllers.
+bool padRead(DWORD slot, XINPUT_GAMEPAD& pad) {
+    if (slot >= XUSER_MAX_COUNT) return dualSenseRead(slot - XUSER_MAX_COUNT, pad);
     XINPUT_STATE s;
-    return g_getState && g_getState(slot, &s) == ERROR_SUCCESS;
+    if (!g_getState || g_getState(slot, &s) != ERROR_SUCCESS) return false;
+    pad = s.Gamepad;
+    return true;
 }
 
-// XInput slots shown to the game (decided when the game enumerates devices).
-bool g_slotShown[XUSER_MAX_COUNT] = {};
+bool padConnected(DWORD slot) {
+    XINPUT_GAMEPAD pad;
+    return padRead(slot, pad);
+}
+
+// Slots shown to the game (decided when the game enumerates devices).
+bool g_slotShown[kPadSlots] = {};
 
 // Virtual device identity. The game stores controller settings by VID/PID, so this is a fixed
 // product (the one Windows reports for Xbox 360 controllers) with one instance per slot.
@@ -85,12 +97,18 @@ GUID instanceGuid(DWORD slot) {
     return g;
 }
 int slotOf(REFGUID g) {
-    for (DWORD i = 0; i < XUSER_MAX_COUNT; ++i)
+    for (DWORD i = 0; i < kPadSlots; ++i)
         if (IsEqualGUID(g, instanceGuid(i))) return int(i);
     return -1;
 }
 GUID productGuid() {
     return {DWORD(kVid) | (DWORD(kPid) << 16), 0, 0, {0, 0, 'P', 'I', 'D', 'V', 'I', 'D'}};
+}
+void padName(DWORD slot, char* name, size_t size) {
+    if (slot >= XUSER_MAX_COUNT)
+        sprintf_s(name, size, "DualSense %u", slot - XUSER_MAX_COUNT + 1);
+    else
+        sprintf_s(name, size, "Xbox Controller %u", slot + 1);
 }
 
 // predefined DirectInput property ids (DIPROP_* are the GUID pointers 1, 2, ...)
@@ -286,6 +304,7 @@ public:
     ~Pad() {
         for (Effect* e : effects_) e->detach();
         rumble(0, 0);
+        if (slot_ >= XUSER_MAX_COUNT) dualSenseFlush(slot_ - XUSER_MAX_COUNT);
     }
 
     // IUnknown
@@ -368,7 +387,9 @@ public:
         case kPropProductname:
         case kPropInstancename: {
             if (h->dwSize < sizeof(DIPROPSTRING)) return DIERR_INVALIDPARAM;
-            swprintf_s(reinterpret_cast<DIPROPSTRING*>(h)->wsz, L"Xbox Controller %u", slot_ + 1);
+            char name[32];
+            padName(slot_, name, sizeof name);
+            MultiByteToWideChar(CP_ACP, 0, name, -1, reinterpret_cast<DIPROPSTRING*>(h)->wsz, MAX_PATH);
             return DI_OK;
         }
         default: return DIERR_UNSUPPORTED;
@@ -432,11 +453,10 @@ public:
         memset(out, 0, size);
         for (DWORD ofs : format_.freePovs)
             if (ofs + 4 <= size) *reinterpret_cast<DWORD*>(out + ofs) = DWORD(-1);
-        XINPUT_STATE st = {};
+        XINPUT_GAMEPAD gp = {};
         // while the in-game menu is open the game sees the controller at rest
-        bool ok = !overlayOpen() && g_getState && g_getState(slot_, &st) == ERROR_SUCCESS;
-        if (ok) st.Gamepad.wButtons = overlayPadButtons(slot_, st.Gamepad.wButtons);
-        const XINPUT_GAMEPAD& gp = st.Gamepad;
+        bool ok = !overlayOpen() && padRead(slot_, gp);
+        if (ok) gp.wButtons = overlayPadButtons(slot_, gp.wButtons);
         double lx = 0, ly = 0, rx = 0, ry = 0, lt = 0, rt = 0;
         if (ok) {
             stick(gp.sThumbLX, gp.sThumbLY, lx, ly);
@@ -635,8 +655,8 @@ public:
         di->guidInstance = instanceGuid(slot);
         di->guidProduct = productGuid();
         di->dwDevType = devType();
-        sprintf_s(di->tszInstanceName, "Xbox Controller %u", slot + 1);
-        sprintf_s(di->tszProductName, "Xbox Controller %u", slot + 1);
+        padName(slot, di->tszInstanceName, sizeof di->tszInstanceName);
+        padName(slot, di->tszProductName, sizeof di->tszProductName);
         if (size == sizeof(DIDEVICEINSTANCEA)) {
             if (ffEnabled()) di->guidFFDriver = instanceGuid(slot);
             di->wUsagePage = 1;
@@ -805,6 +825,10 @@ private:
         if (heavy == lastHeavy_ && light == lastLight_) return;
         lastHeavy_ = heavy;
         lastLight_ = light;
+        if (slot_ >= XUSER_MAX_COUNT) {
+            dualSenseRumble(slot_ - XUSER_MAX_COUNT, heavy, light);
+            return;
+        }
         if (!g_setState) return;
         XINPUT_VIBRATION v = {heavy, light};
         g_setState(slot_, &v);
@@ -983,10 +1007,10 @@ public:
             overlayInput(keys);
             // Start = Esc, except with Back held (Back + Start opens the in-game menu)
             if (g_cfg.xinput && g_cfg.startPauses && g_getState && !overlayOpen())
-                for (DWORD i = 0; i < XUSER_MAX_COUNT; ++i) {
-                    XINPUT_STATE s;
-                    if (!g_slotShown[i] || g_getState(i, &s) != ERROR_SUCCESS) continue;
-                    WORD b = overlayPadButtons(i, s.Gamepad.wButtons);
+                for (DWORD i = 0; i < kPadSlots; ++i) {
+                    XINPUT_GAMEPAD pad;
+                    if (!g_slotShown[i] || !padRead(i, pad)) continue;
+                    WORD b = overlayPadButtons(i, pad.wButtons);
                     if ((b & XINPUT_GAMEPAD_START) && !(b & XINPUT_GAMEPAD_BACK)) keys[DIK_ESCAPE] = 0x80;
                 }
             // HUD key: flips the game's HUD switch on each press
@@ -1073,7 +1097,7 @@ public:
         int slot = slotOf(g);
         if (slot >= 0) {
             *out = new Pad(DWORD(slot));
-            logLine("Xbox controller %d ready (separate triggers%s)", slot + 1, g_cfg.vibration > 0 ? ", vibration" : "");
+            if (slot < int(XUSER_MAX_COUNT)) logLine("Xbox controller %d ready (separate triggers%s)", slot + 1, g_cfg.vibration > 0 ? ", vibration" : "");
             return DI_OK;
         }
         HRESULT hr = real_->CreateDevice(g, out, outer);
@@ -1087,9 +1111,9 @@ public:
         if (!g_cfg.xinput) return real_->EnumDevices(type, cb, ref, flags);
         if (classMatches(type) && !(flags & DIEDFL_INCLUDEHIDDEN) &&
             (!(flags & DIEDFL_FORCEFEEDBACK) || g_cfg.vibration > 0)) {
-            for (DWORD i = 0; i < XUSER_MAX_COUNT; ++i) {
+            for (DWORD i = 0; i < kPadSlots; ++i) {
                 if (!padConnected(i)) continue;
-                if (!g_slotShown[i]) logLine("found Xbox controller %u", i + 1);
+                if (!g_slotShown[i] && i < XUSER_MAX_COUNT) logLine("found Xbox controller %u", i + 1);
                 g_slotShown[i] = true;
                 DIDEVICEINSTANCEA di = {};
                 di.dwSize = sizeof di;
@@ -1138,6 +1162,7 @@ private:
 
     static BOOL CALLBACK filter(LPCDIDEVICEINSTANCEA di, LPVOID ref) {
         auto* f = static_cast<Filter*>(ref);
+        if (dualSenseOwnsProduct(di->guidProduct.Data1)) return DIENUM_CONTINUE;
         if (GET_DIDEVICE_TYPE(di->dwDevType) >= DI8DEVTYPE_JOYSTICK && f->self->isXInput(di->guidInstance)) {
             f->self->logHidden(di->tszProductName);
             return DIENUM_CONTINUE;
@@ -1170,15 +1195,24 @@ void wrapDirectInput(REFIID iid, void** object) {
         logLine("XInput not available, Xbox controllers left as they are");
         if (!(g_cfg.hudKey && g_cfg.hudFlag) && !g_cfg.keyboardHooks) return;
     }
+    if (g_cfg.xinput) dualSenseStart(&logLine);
     *object = static_cast<IDirectInput8A*>(new DirectInput(static_cast<IDirectInput8A*>(*object)));
 }
 
 InputConfig& liveInput() { return g_cfg; }
 
 bool readPad(DWORD slot, WORD& buttons, SHORT& lx, SHORT& ly) {
+    if (slot >= XUSER_MAX_COUNT) {
+        XINPUT_GAMEPAD pad;
+        if (!padRead(slot, pad)) return false;
+        buttons = pad.wButtons;
+        lx = pad.sThumbLX;
+        ly = pad.sThumbLY;
+        return true;
+    }
     // asking XInput about an empty slot is slow: those are checked again once a second
     static ULONGLONG retry[XUSER_MAX_COUNT] = {};
-    if (slot >= XUSER_MAX_COUNT || !loadXInput()) return false;
+    if (!loadXInput()) return false;
     ULONGLONG now = GetTickCount64();
     if (now < retry[slot]) return false;
     XINPUT_STATE s;

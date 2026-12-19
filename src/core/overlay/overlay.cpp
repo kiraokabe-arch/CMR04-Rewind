@@ -217,7 +217,7 @@ void buildMenu(bool altF4) {
 
 bool g_prevOpenKey = false, g_prevChord = false;
 BYTE g_keyMask[256] = {};
-WORD g_padMask[XUSER_MAX_COUNT] = {};
+WORD g_padMask[kPadSlots] = {};
 
 enum Action { kUp, kDown, kLeft, kRight, kActivate, kClose, kActions };
 bool g_held[kActions] = {};
@@ -230,7 +230,7 @@ void setOpen(bool open, const BYTE* keys, const WORD* pads) {
     if (!open) {
         // keys and buttons still held when the menu closes stay hidden from the game until released
         for (int k = 0; k < 256; ++k) g_keyMask[k] = (keys[k] & 0x80) ? 1 : 0;
-        for (DWORD i = 0; i < XUSER_MAX_COUNT; ++i) g_padMask[i] = pads[i];
+        for (DWORD i = 0; i < kPadSlots; ++i) g_padMask[i] = pads[i];
     }
 }
 
@@ -559,8 +559,8 @@ void overlayInput(BYTE* keys) {
     if (!g_enabled || !keys) return;
     AcquireSRWLockExclusive(&g_lock);
     ULONGLONG now = GetTickCount64();
-    WORD pads[XUSER_MAX_COUNT] = {}, any = 0;
-    for (DWORD i = 0; i < XUSER_MAX_COUNT; ++i) {
+    WORD pads[kPadSlots] = {}, any = 0;
+    for (DWORD i = 0; i < kPadSlots; ++i) {
         SHORT lx = 0, ly = 0;
         if (!readPad(i, pads[i], lx, ly)) continue;
         WORD b = pads[i];
@@ -593,7 +593,7 @@ void overlayInput(BYTE* keys) {
 bool overlayOpen() { return g_open; }
 
 WORD overlayPadButtons(DWORD slot, WORD buttons) {
-    if (slot >= XUSER_MAX_COUNT) return buttons;
+    if (slot >= kPadSlots) return buttons;
     g_padMask[slot] &= buttons;
     return WORD(buttons & ~g_padMask[slot]);
 }
