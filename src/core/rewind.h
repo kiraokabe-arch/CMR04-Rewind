@@ -5,7 +5,7 @@
 
 namespace rw {
 
-constexpr const char* kVersion = "0.1.0-dev";
+constexpr const char* kVersion = "0.1.0";
 
 struct RunResult {
     bool compatible = false;  // enough signatures matched to call this a CMR04 executable

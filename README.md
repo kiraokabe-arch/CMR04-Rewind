@@ -1,57 +1,150 @@
-# CMR04 Rewind
+<p align="center">
+  <img src="docs/images/banner.svg" alt="CMR04 Rewind" width="100%">
+</p>
 
-*[Leggi in italiano](README.it.md)*
+<p align="center">
+  <a href="https://github.com/kiraokabe-arch/CMR04-Rewind/releases/latest"><img src="https://img.shields.io/github/v/release/kiraokabe-arch/CMR04-Rewind?color=d93a1e&label=download" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-2c2622" alt="Windows 10 and 11">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2c2622" alt="MIT license"></a>
+  <a href="https://github.com/kiraokabe-arch/CMR04-Rewind/stargazers"><img src="https://img.shields.io/github/stars/kiraokabe-arch/CMR04-Rewind?style=flat&color=d93a1e" alt="Stars"></a>
+</p>
 
-A modernization kit for **Colin McRae Rally 04** (PC, 2004): correct field of view on
-widescreen and ultrawide monitors, a widescreen HUD, longer draw distances, vertical
-split-screen for 2 and 3 players, and fixes for bugs that show up in long multiplayer rallies.
+<p align="center">
+  <b>Ultrawide. Couch split-screen for three. Modern controllers. 4× textures.</b><br>
+  A modernization kit for <b>Colin McRae Rally 04</b> (PC, 2004) that never modifies a game file.
+</p>
 
-Everything is applied **in memory when the game starts**: your game files are never modified,
-and removing one DLL restores the original game.
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#what-you-get">Features</a> ·
+  <a href="#hd-textures-from-your-own-dirt-rally-20">HD textures</a> ·
+  <a href="#troubleshooting">Troubleshooting</a> ·
+  <a href="README.it.md">Italiano</a>
+</p>
 
-> **Status:** early development, no release yet.
+![Rewind at 3440×1440, Australia](docs/images/hero.jpg)
 
-## Features (planned for v0.1)
+## Before and after
 
-| Area | What it does |
-|---|---|
-| Field of view | Hor+ camera for any aspect ratio: pick how much vertical view you keep (original, like 16:9, like 16:10, full 4:3) |
-| Widescreen HUD | Speedometer, timers and co-driver arrows keep their proportions at any aspect ratio |
-| Draw distance | Grass up to 240 m, trees and objects up to 2× farther, higher detail farther away |
-| Split-screen | 2 players side by side instead of stacked, 3 players in 3 columns, HUD placed for each column |
-| Quick Race | Random car class every race (4WD, 2WD, Group B, Bonus), random car for each player |
-| Unlocks | Optional: every car, rally and stage available |
-| Fixes | No crash at the end of long split-screen rallies; every player sees their finishing position |
-| Launcher | Choose your game folder, set resolution and options, install or remove the mod with one click |
+The original game cuts the top and bottom of the picture on a wide screen, and stretches the HUD.
+Same start line, same car, 3440×1440:
 
-## Requirements
+| Original game | With Rewind |
+|:---:|:---:|
+| ![Original: cropped view, stretched HUD](docs/images/fov-before.jpg) | ![Rewind: full view, correct HUD](docs/images/fov-after.jpg) |
 
-- Your own copy of Colin McRae Rally 04 for PC that already starts on your system.
-  CMR04 Rewind contains no game files and does not help you obtain the game.
-- Windows 10 or 11 (the launcher uses .NET Framework 4.8, which is part of Windows).
+## What you get
+
+**🖥️ Picture**
+- Correct field of view at any aspect ratio: choose how much vertical view to keep (original, like 16:9, 16:10 or 4:3)
+- Widescreen HUD and text in their right proportions
+- Grass up to 240 m away (60 in the original), trees and objects up to 2× farther
+- Any resolution, in fullscreen, borderless or windowed mode
+- Adjustable chase camera, and a field of view for each view
+
+**🛋️ Split screen**
+- 2 players side by side, or 3 players in 3 columns, with the HUD arranged for each one
+- No more crash at the end of long split-screen rallies, and every player sees their finishing position
+
+**🎮 Controllers**
+- Xbox and DualSense (USB or Bluetooth), with separate triggers, analog steering and vibration
+- Adjustable deadzone and steering curve
+
+**⚙️ Comfort**
+- In-game menu: <kbd>F8</kbd>, or Back + Start on a controller. Most options change while you play
+- Straight to the title screen, <kbd>Alt</kbd>+<kbd>F4</kbd> that works, <kbd>F7</kbd> to hide the HUD for photos
+- Random car class in Quick Race, and an optional unlock of every car and stage that leaves your save alone
+- Runs well on many-core processors: the game's 2003 threading library no longer keeps every core busy for nothing
+
+### Split screen that fits your monitor
+
+![Three players in three columns](docs/images/split-3.jpg)
+
+![Two players side by side](docs/images/split-2.jpg)
+
+### Change it while you play
+
+| In-game menu | Launcher |
+|:---:|:---:|
+| ![The in-game menu over a race](docs/images/ingame-menu.jpg) | ![The launcher](docs/images/launcher.png) |
+
+## Quick start
+
+You need your own copy of Colin McRae Rally 04 for PC, already working, and Windows 10 or 11.
+
+1. Download `CMR04Rewind.exe` from the [latest release](https://github.com/kiraokabe-arch/CMR04-Rewind/releases/latest) and open it.
+2. Choose the folder that contains `cmr4.exe`. The launcher tells you which features your copy supports.
+3. Pick a preset, press **Save and install**, then **Play**.
+
+To go back to the original game, press **Uninstall**.
+
+> [!NOTE]
+> The launcher is not code-signed, so Windows SmartScreen may warn you the first time. The release
+> page lists its SHA-256, and you can [build it yourself](#building) with one command.
+
+> [!TIP]
+> [DXVK](https://github.com/doitsujin/dxvk/releases) is optional but recommended: put its 32-bit
+> (`x32`) `d3d9.dll` next to `cmr4.exe` and the launcher can also set 16× anisotropic filtering and a frame rate limit.
+
+## HD textures, from your own DiRT Rally 2.0
+
+| Original texture | Rebuilt by Rewind |
+|:---:|:---:|
+| ![Original textures](docs/images/hd-before.jpg) | ![HD textures](docs/images/hd-after.jpg) |
+
+If you also own **DiRT Rally 2.0**, the launcher can rebuild the roads, ground, rocks and plants of
+every country at up to 4× resolution. Surfaces keep the layout and colours of CMR04 and take the fine
+grain of the closest DR2 material, so the game still looks like itself.
+
+- It all happens **on your PC**, from **your** installed copy: about 2–3 minutes per country and 6 GB in total.
+- The result goes in `Rewind\HD`. The game's own files stay as they are.
+- **No texture of either game, original or derived, is in this repository or in the releases**: only
+  code, and the [list](tools/hd/maps) of which material suits which texture.
 
 ## How it works
 
-- `dinput8.dll` goes next to `cmr4.exe`. The game loads it automatically, it forwards DirectInput
-  to Windows, and it applies the options from `CMR04Rewind.ini` to the game in memory.
-- Every patch finds its code by **signature**, not by fixed address, and each feature is applied
-  all-or-nothing: if a feature does not match your executable it is skipped and the reason is
-  written to `CMR04Rewind.log`, instead of risking a crash.
-- `CMR04Rewind.exe` is the launcher: it edits the INI, checks compatibility and starts the game.
+The game loads `dinput8.dll` from its own folder. Rewind's copy forwards DirectInput to Windows and
+patches the game **in memory** at every start, with the options of `CMR04Rewind.ini`.
+
+Each patch finds its code by **signature**, not by fixed address, and applies completely or not at all.
+If something does not match your executable, that feature is skipped and `CMR04Rewind.log` says why.
+
+Curious about the engine? The [reverse-engineering notes](docs/reverse-engineering.md) cover the camera,
+the HUD, split screen, track files and memory.
+
+## Troubleshooting
+
+| Problem | What to do |
+|---|---|
+| "Executable not recognised" | Use the original `cmr4.exe`, not one changed by another patch |
+| A feature does nothing | Look for `SKIPPED` in `CMR04Rewind.log`, next to `cmr4.exe` |
+| The controller is not detected | Turn it on before starting the game, then choose it in Options → Controls |
+| HD textures do not show | They must be in the folder the game was installed in: a copy of the game elsewhere still reads its files from there |
+
+Still stuck? [Open an issue](https://github.com/kiraokabe-arch/CMR04-Rewind/issues) and attach `CMR04Rewind.log`.
 
 ## Building
 
-Requires Visual Studio Build Tools (MSVC x86 and the Windows SDK) and the .NET Framework 4.8
-targeting pack. Run `build.cmd`. See [docs/](docs/) for the reverse-engineering notes.
+Install Visual Studio Build Tools (MSVC x86 and the Windows SDK) and the .NET Framework 4.8 targeting
+pack, then run `build.cmd`. The launcher ends up in `out\`.
+
+`tools/hd/build.py` (Python with Pillow) is the reference version of the texture converter, with
+previews for writing the map files. The launcher's version is in `src/launcher/hd`.
+
+## Contributing
+
+Reports from other versions of the game, languages, monitors and controllers help the most. If Rewind
+got you back on the stages, a ⭐ helps other fans find it.
 
 ## Credits
 
 - **AuToMaNiAk005** for the original
   [Colin McRae Rally 04 Widescreen Fix](https://community.pcgamingwiki.com/files/file/2536-colin-mcrae-rally-04-widescreen-fix/),
   the first widescreen HUD work for this game. Rewind reimplements HUD scaling independently.
-- [DXVK](https://github.com/doitsujin/dxvk) (zlib license), optionally bundled in releases.
+- The authors of [DXVK](https://github.com/doitsujin/dxvk).
 
 ## License
 
 [MIT](LICENSE). CMR04 Rewind is a fan project, not affiliated with or endorsed by Codemasters or
-Electronic Arts. "Colin McRae Rally" and all related names are trademarks of their owners.
+Electronic Arts. "Colin McRae Rally", "DiRT Rally" and all related names are trademarks of their
+owners. The screenshots show the games running with Rewind and belong to their respective owners.

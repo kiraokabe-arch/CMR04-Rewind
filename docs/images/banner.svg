@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 400" role="img" aria-label="CMR04 Rewind: a modernization kit for Colin McRae Rally 04 on PC">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#15181d"/><stop offset=".62" stop-color="#2c2622"/><stop offset="1" stop-color="#7a3a1e"/></linearGradient>
+    <linearGradient id="road" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9692f"/><stop offset="1" stop-color="#5b2f17"/></linearGradient>
+    <linearGradient id="dust" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e9a15b" stop-opacity="0"/><stop offset="1" stop-color="#e9a15b" stop-opacity=".55"/></linearGradient>
+    <clipPath id="card"><rect width="1280" height="400" rx="18"/></clipPath>
+  </defs>
+  <g clip-path="url(#card)">
+    <rect width="1280" height="400" fill="url(#sky)"/>
+    <path d="M0 268 L120 226 L230 250 L380 196 L520 240 L660 206 L820 246 L960 190 L1110 232 L1280 200 V400 H0Z" fill="#1e1b1a"/>
+    <path d="M0 290 L160 264 L340 284 L560 252 L760 282 L980 250 L1280 276 V400 H0Z" fill="#141211"/>
+    <path d="M1010 262 C900 282 1120 300 960 326 C800 350 560 350 300 400 H1190 C1230 360 1180 330 1120 310 C1060 292 1090 276 1030 262Z" fill="url(#road)"/>
+    <path d="M560 372 C700 348 860 350 1000 318" fill="none" stroke="url(#dust)" stroke-width="18" stroke-linecap="round"/>
+    <g fill="#d93a1e"><path d="M98 110 L58 142 L98 174Z"/><path d="M146 110 L106 142 L146 174Z"/></g>
+    <g font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif">
+      <text x="172" y="166" font-size="82" font-weight="800" fill="#fff" letter-spacing="-2">CMR04 <tspan fill="#f0683f">Rewind</tspan></text>
+      <text x="60" y="222" font-size="27" fill="#e8e2dc">Colin McRae Rally 04, at home on today's PCs</text>
+    </g>
+  </g>
+</svg>
