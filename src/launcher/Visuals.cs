@@ -158,16 +158,25 @@ namespace Rewind
 
     // What the player sees: the scene grows with the field of view, the dashed frame is what the
     // original game would show, and the HUD follows its switches.
-    sealed class ViewArt : Art
+    class ViewArt : Art
     {
         public double Aspect = 16.0 / 9, Factor = 1;
         public bool Wide = true, Speedo = true, Times = true, Bar = true, Notes = true;
 
+        // The screen: as large as it fits.
+        protected Rect Frame
+        {
+            get
+            {
+                double w = Math.Min(ActualWidth, ActualHeight * Aspect), h = w / Aspect;
+                return new Rect((ActualWidth - w) / 2, (ActualHeight - h) / 2, w, h);
+            }
+        }
+
         protected override void OnRender(DrawingContext d)
         {
-            double h = ActualHeight, w = Math.Min(ActualWidth, h * Aspect);
-            h = w / Aspect;
-            var frame = new Rect((ActualWidth - w) / 2, (ActualHeight - h) / 2, w, h);
+            Rect frame = Frame;
+            double w = frame.Width, h = frame.Height;
             d.PushClip(new RectangleGeometry(frame, 6, 6));
             Scene(d, frame, w / 2 / Factor);
             Hud(d, frame);
@@ -266,6 +275,126 @@ namespace Rewind
                 d.DrawEllipse(Brushes.White, null, new Point(), 6, 6);
                 d.Pop();
             }
+        }
+    }
+
+    // The performance monitor over the game, as perf.cpp of the core draws it but larger.
+    sealed class MonitorArt : ViewArt
+    {
+        public bool On, Full;
+        public string Place = "auto", Screen = "";
+
+        DrawingContext d;  // none: only measuring
+        double k;  // pixels per unit; the panel is measured on a screen 1080 high
+
+        double Text(string text, double size, double x, double y, string colour = "#F4F5F7", bool right = false, bool bold = false)
+        {
+            var t = new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
+                new Typeface(new FontFamily("Bahnschrift, Segoe UI"), FontStyles.Normal, bold ? FontWeights.SemiBold : FontWeights.Normal, FontStretches.Normal), size * k, Fill(colour), VisualTreeHelper.GetDpi(this).PixelsPerDip);
+            if (d != null) d.DrawText(t, new Point(x * k - (right ? t.Width : 0), y * k - t.Baseline));
+            return t.Width / k;
+        }
+
+        void Box(double x, double y, double w, double h, double radius, string colour, double opacity = 1) { if (d != null) d.DrawRoundedRectangle(Fill(colour, opacity), null, new Rect(x * k, y * k, w * k, h * k), radius * k, radius * k); }
+
+        // frame times in ms out of 25
+        void Graph(double x, double y, double w, double h)
+        {
+            if (d == null) return;
+            var random = new Random(5);
+            var p = Enumerable.Range(0, (int)(w / 2)).Select(i =>
+            {
+                double ms = 6.6 + random.NextDouble() * 0.8 + 0.5 * Math.Sin(i / 9.0);
+                if (i % 47 == 30) ms += 6 + 5 * random.NextDouble();
+                return new Point((x + i * 2) * k, (y + h * (1 - ms / 25)) * k);
+            }).ToList();
+            var under = new[] { new Point(p[0].X, (y + h) * k) }.Concat(p).Concat(new[] { new Point(p[p.Count - 1].X, (y + h) * k) }).ToArray();
+            d.DrawGeometry(Gradient(new Point(0, 0), new Point(0, 1), "#90F0562E", 0, "#14F0562E", 1), null, Polygon(under));
+            var g = new StreamGeometry();
+            using (StreamGeometryContext c = g.Open()) { c.BeginFigure(p[0], false, false); c.PolyLineTo(p.Skip(1).ToList(), true, true); }
+            d.DrawGeometry(null, Line("#FF8A6B", 1.7 * k), g);
+        }
+
+        protected override void OnRender(DrawingContext context)
+        {
+            Speedo = Times = Bar = Notes = !On;
+            base.OnRender(context);
+            if (!On) return;
+            d = null;
+            k = 1;
+            Rect f = Frame;
+            double w = Full ? 376 : Strip(0, 0), h = Full ? 320 : 38;
+            d = context;
+            k = Math.Min(f.Height / 1080 * (Full ? 2.4 : 2.0), f.Width * 0.94 / w);
+            string place = Place != "auto" ? Place : Full ? "topright" : "topleft";
+            double gap = f.Height * 0.04;
+            d.PushClip(new RectangleGeometry(f, 6, 6));
+            d.PushTransform(new TranslateTransform(place.EndsWith("right") ? f.Right - gap - w * k : f.X + gap, place.StartsWith("bottom") ? f.Bottom - gap - h * k : f.Y + gap));
+            if (Full) Panel(w, h); else Strip(w, h);
+            d.Pop();
+            d.Pop();
+        }
+
+        static string Number(double v, int digits = 0) { return v.ToString("F" + digits, T.Culture); }
+
+        void Panel(double w, double h)
+        {
+            const string soft = "#B4BBC7";
+            Box(0, 0, w, h, 12, "#101216", 0.92);
+            double x = 18 + Text("144", 52, 16, 58, bold: true);
+            Text("FPS", 17, x + 4, 58, "#FF8A6B", bold: true);
+            Text("1% low", 13, 258, 29, soft, true);
+            Text("118", 26, 258, 58, right: true);
+            Text("Frame time", 13, 358, 29, soft, true);
+            double unit = Text("ms", 14, 358, 58, soft, true);
+            Text(Number(6.9, 1), 26, 354 - unit, 58, right: true);
+            Box(18, 76, 340, 90, 6, "#FFFFFF", 0.06);
+            for (int i = 1; i <= 2; i++)
+            {
+                Box(56, 76 + 30 * i, 302, 1, 0, "#FFFFFF", 0.16);
+                Text(Number(25.0 * (3 - i) / 3, 1), 12, 49, 80.5 + 30 * i, soft, true);
+            }
+            Graph(56, 76, 302, 90);
+            double y = 194;
+            Action<string, double, string, string> load = (name, part, value, more) =>
+            {
+                Text(name, 14, 18, y, soft);
+                Box(68, y - 7.5, 96, 6, 3, "#FFFFFF", 0.12);
+                Box(68, y - 7.5, 96 * part, 6, 3, "#F0562E");
+                Text(value, 16, 254, y, right: true);
+                Text(more, 14, 358, y, soft, true);
+                y += 25;
+            };
+            load("CPU", 0.23, "23%", T.L("core max 71%", "top core 71%"));
+            load("GPU", 0.48, "48%", "61 °C");
+            load("VRAM", 0.26, Number(2.1, 1) + " GB", T.L("di 8 GB", "of 8 GB"));
+            load("RAM", 0.44, Number(14.2, 1) + " GB", T.L("di 32 GB", "of 32 GB"));
+            Box(18, y - 11, 340, 1, 0, "#FFFFFF", 0.16);
+            Text(Screen, 16, 18, y + 12);
+            Text(T.L("La tua scheda video", "Your graphics card"), 14, 358, y + 12, soft, true);
+        }
+
+        // Returns the width it takes.
+        double Strip(double w, double h)
+        {
+            const string soft = "#B4BBC7";
+            Box(0, 0, w, h, 9, "#101216", 0.92);
+            double x = 14;
+            Action next = () => { Box(x + 12, 11, 1, 16, 0, "#FFFFFF", 0.2); x += 24; };
+            Action<string, string, string> figure = (name, value, unit) =>
+            {
+                if (name != null) x += Text(name, 13, x, 25.5, soft) + 6;
+                x += Text(value, 17, x, 25.5);
+                if (unit != null) x += 4 + Text(unit, 13, x + 4, 25.5, soft);
+            };
+            x += Text("144", 24, x, 25.5, bold: true) + 5;
+            x += Text("FPS", 13, x, 25.5, "#FF8A6B", bold: true);
+            next(); figure("1% low", "118", null);
+            next(); Box(x, 7, 120, 24, 4, "#FFFFFF", 0.06); Graph(x, 7, 120, 24); x += 128; figure(null, Number(6.9, 1), "ms");
+            next(); figure("CPU", "23%", null);
+            next(); figure("GPU", "48%", null);
+            next(); figure("RAM", Number(14.2, 1), "GB");
+            next(); return x + Text(Screen, 16, x, 25.5) + 14;
         }
     }
 

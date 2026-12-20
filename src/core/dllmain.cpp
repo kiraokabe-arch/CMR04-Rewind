@@ -146,7 +146,7 @@ void startInGame() {
             altF4 = rw::installQuit(game, syms.get("g_quit"), syms.get("g_restart"), cfg.altF4);
             log.line("  %-22s %s", "AltF4", !altF4 ? "SKIPPED: quit flag or import not found" : cfg.altF4 ? "OK" : "off (can be turned on in the game)");
         }
-        if (r.compatible && cfg.overlay) {
+        if (r.compatible && (cfg.overlay || cfg.monitor || cfg.monitorKey)) {
             rw::setupOverlay(g_mem, &g_live, cfg, iniPath, altF4);
             overlay = rw::overlayEnabled();
         }
@@ -157,7 +157,8 @@ void startInGame() {
             overlay = overlay && ok;
         }
         if (cfg.overlay)
-            log.line("  %-22s %s", "InGameMenu", overlay ? "OK (menu key, or Back + Start on a controller)" : "SKIPPED");
+            log.line("  %-22s %s", "InGameMenu", overlay && rw::menuEnabled() ? "OK (menu key, or Back + Start on a controller)" : "SKIPPED");
+        if (cfg.monitor || cfg.monitorKey) log.line("  %-22s %s", "PerformanceMonitor", overlay ? "OK" : "SKIPPED");
         log.line("  %-22s %s", "Controller", cfg.input.xinput ? "Xbox and DualSense controllers as DirectInput gamepads" : "off");
         log.line("Done: %d features applied, %d not applied.", r.applied, r.skipped);
     }

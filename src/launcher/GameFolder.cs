@@ -109,7 +109,7 @@ namespace Rewind
                 string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CMR04Rewind");
                 Directory.CreateDirectory(folder);
                 string path = Path.Combine(folder, "core-" + Core.Length + "-" + Hash(Core) + ".dll");
-                if (!File.Exists(path)) File.WriteAllBytes(path, Core);
+                if (!File.Exists(path)) Extract(path);
                 IntPtr lib = LoadLibraryW(path);
                 IntPtr fn = lib == IntPtr.Zero ? IntPtr.Zero : GetProcAddress(lib, "RewindScanFile");
                 if (fn == IntPtr.Zero) { report = "cannot load the Rewind core"; return -1; }
@@ -120,6 +120,23 @@ namespace Rewind
             int len = Array.IndexOf(buf, (byte)0);
             report = Encoding.ASCII.GetString(buf, 0, len < 0 ? buf.Length : len).Replace("\n", "\r\n");
             return n;
+        }
+
+        // Another window may be doing the same: the file gets its name only when it is whole. The
+        // copies of earlier versions go, unless a window still uses them.
+        static void Extract(string path)
+        {
+            string mine = path + "." + Process.GetCurrentProcess().Id;
+            File.WriteAllBytes(mine, Core);
+            try { File.Move(mine, path); }
+            catch (IOException) when (File.Exists(path)) { File.Delete(mine); }
+            foreach (string other in Directory.GetFiles(Path.GetDirectoryName(path), "core-*.dll"))
+            {
+                if (other.Equals(path, StringComparison.OrdinalIgnoreCase)) continue;
+                try { File.Delete(other); }
+                catch (UnauthorizedAccessException) { }
+                catch (IOException) { }
+            }
         }
 
         static string Hash(byte[] b)

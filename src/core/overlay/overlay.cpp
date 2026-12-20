@@ -1,4 +1,5 @@
-// In-game menu for the options that take effect without restarting the game. It opens with F8
+// What Rewind draws over the game at every Present: the performance monitor (perf.cpp) and the
+// in-game menu for the options that take effect without restarting the game. The menu opens with F8
 // (configurable) or Back + Start on an Xbox controller, and is drawn with Direct3D 9 over the
 // game at every Present: the panel is painted with GDI into a texture only when it changes, so
 // no extra library is needed. While it is open the game sees neither the keyboard nor the
@@ -20,6 +21,7 @@
 #include "../input/input.h"
 #include "../live.h"
 #include "../quit.h"
+#include "perf.h"
 
 namespace rw {
 
@@ -31,7 +33,7 @@ Memory* g_mem = nullptr;
 LiveSites* g_sites = nullptr;
 Config g_cfg;
 std::wstring g_ini;
-bool g_enabled = false, g_italian = false;
+bool g_enabled = false, g_menu = false, g_italian = false;  // g_enabled: something to draw; g_menu: the menu can open
 int g_key = 0x42;
 SRWLOCK g_lock = SRWLOCK_INIT;
 
@@ -69,6 +71,7 @@ void apply() {
     in.triggerDeadzone = c.triggerDeadzone;
     in.vibration = c.vibration;
     in.startPauses = c.startPauses;
+    perfSet(g_cfg.monitor, g_cfg.monitorPosition, g_italian);
 }
 
 void header(const wchar_t* it, const wchar_t* en) {
@@ -198,6 +201,17 @@ void buildMenu(bool altF4) {
     }
     if (s.unlock[0].va) toggle(L"Sblocca tutto", L"Unlock everything", c.unlockAll, L"Gameplay", L"UnlockAll");
     if (altF4) toggle(L"Alt+F4 chiude il gioco", L"Alt+F4 quits the game", c.altF4, L"Gameplay", L"AltF4");
+    header(L"Prestazioni", L"Performance");
+    choice(L"Misuratore", L"Monitor", c.monitor,
+           {{kMonitorOff, tr(L"No", L"Off"), L"off"}, {kMonitorCompact, tr(L"Compatto", L"Compact"), L"compact"}, {kMonitorFull, tr(L"Completo", L"Full"), L"full"}},
+           L"Performance", L"Monitor");
+    choice(L"Posizione", L"Position", c.monitorPosition,
+           {{kPosAuto, tr(L"Automatica", L"Automatic"), L"auto"},
+            {kPosTopLeft, tr(L"In alto a sinistra", L"Top left"), L"topleft"},
+            {kPosTopRight, tr(L"In alto a destra", L"Top right"), L"topright"},
+            {kPosBottomLeft, tr(L"In basso a sinistra", L"Bottom left"), L"bottomleft"},
+            {kPosBottomRight, tr(L"In basso a destra", L"Bottom right"), L"bottomright"}},
+           L"Performance", L"Position");
     if (c.input.xinput) {
         InputConfig& in = c.input;
         header(L"Controller Xbox", L"Xbox controller");
@@ -215,7 +229,7 @@ void buildMenu(bool altF4) {
 
 // ---- input ----
 
-bool g_prevOpenKey = false, g_prevChord = false;
+bool g_prevOpenKey = false, g_prevChord = false, g_prevMonitorKey = false;
 BYTE g_keyMask[256] = {};
 WORD g_padMask[kPadSlots] = {};
 
@@ -295,8 +309,8 @@ IDirect3DDevice9* g_texDevice = nullptr;
 IDirect3DTexture9* g_tex = nullptr;
 int g_texW = 0, g_texH = 0, g_panelW = 0, g_panelH = 0, g_screenH = 0;
 
-const COLORREF kBack = RGB(14, 16, 20), kRow = RGB(38, 44, 54), kAccent = RGB(242, 169, 0), kText = RGB(232, 234, 238),
-               kDim = RGB(140, 146, 158), kOn = RGB(126, 214, 126);
+const COLORREF kBack = RGB(16, 18, 22), kRow = RGB(38, 42, 51), kAccent = RGB(240, 86, 46), kAccentText = RGB(255, 138, 107),
+               kText = RGB(244, 245, 247), kDim = RGB(169, 177, 190), kOn = RGB(86, 204, 147);
 
 HFONT font(int px, int weight) {
     return CreateFontW(-px, 0, 0, 0, weight, 0, 0, 0, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
@@ -360,7 +374,7 @@ void paint(IDirect3DDevice9* dev, int screenH) {
     SetBkMode(dc, TRANSPARENT);
 
     fill(dc, 0, 0, w, h, kBack);
-    text(dc, fTitle, L"CMR04 Rewind", pad, 0, w - 2 * pad, titleH, kAccent, DT_LEFT);
+    text(dc, fTitle, L"CMR04 Rewind", pad, 0, w - 2 * pad, titleH, kText, DT_LEFT);
     text(dc, fSmall, keyName(g_key) + tr(L"  ·  Back + Start", L"  ·  Back + Start"), pad, 0, w - 2 * pad, titleH, kDim, DT_RIGHT);
     fill(dc, 0, titleH - int(2 * s + 0.5), w, int(2 * s + 0.5), kAccent);
 
@@ -370,7 +384,7 @@ void paint(IDirect3DDevice9* dev, int screenH) {
         if (it.header) {
             std::wstring up = it.label;
             for (wchar_t& ch : up) ch = wchar_t(towupper(ch));
-            text(dc, fHead, up, pad, y + rowH / 3, w - 2 * pad, rowH - rowH / 3, kAccent, DT_LEFT);
+            text(dc, fHead, up, pad, y + rowH / 3, w - 2 * pad, rowH - rowH / 3, kAccentText, DT_LEFT);
             continue;
         }
         bool sel = i == g_sel;
@@ -438,23 +452,29 @@ void paint(IDirect3DDevice9* dev, int screenH) {
     DeleteDC(dc);
 }
 
-struct Vertex {
-    float x, y, z, rhw;
-    DWORD color;
-    float u, v;
-};
+// The menu panel: on the left, or on the right when the performance monitor is there.
+void drawMenu(IDirect3DDevice9* dev, const D3DSURFACE_DESC& bd) {
+    if (g_dirty || g_texDevice != dev || g_screenH != int(bd.Height)) paint(dev, int(bd.Height));
+    if (!g_tex) return;
+    int margin = int(40.0 * bd.Height / 1080.0);
+    float x0 = float(perfOnLeft() ? int(bd.Width) - margin - g_panelW : margin) - 0.5f, y0 = float((int(bd.Height) - g_panelH) / 2) - 0.5f;
+    float x1 = x0 + float(g_panelW), y1 = y0 + float(g_panelH);
+    float u = float(g_panelW) / float(g_texW), v = float(g_panelH) / float(g_texH);
+    OverlayVertex quad[4] = {{x0, y0, 0, 1, 0xffffffff, 0, 0},
+                             {x1, y0, 0, 1, 0xffffffff, u, 0},
+                             {x0, y1, 0, 1, 0xffffffff, 0, v},
+                             {x1, y1, 0, 1, 0xffffffff, u, v}};
+    dev->SetTexture(0, g_tex);
+    dev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, quad, sizeof(OverlayVertex));
+}
 
+// Draws the monitor and the menu over the finished frame and leaves the device as it was.
 void draw(IDirect3DDevice9* dev) {
     if (dev->TestCooperativeLevel() != D3D_OK) return;
     IDirect3DSurface9* back = nullptr;
     if (FAILED(dev->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &back)) || !back) return;
     D3DSURFACE_DESC bd;
     back->GetDesc(&bd);
-    if (g_dirty || g_texDevice != dev || g_screenH != int(bd.Height)) paint(dev, int(bd.Height));
-    if (!g_tex) {
-        back->Release();
-        return;
-    }
     IDirect3DStateBlock9* state = nullptr;
     if (FAILED(dev->CreateStateBlock(D3DSBT_ALL, &state)) || !state) {
         back->Release();
@@ -471,14 +491,15 @@ void draw(IDirect3DDevice9* dev) {
     dev->SetPixelShader(nullptr);
     dev->SetVertexShader(nullptr);
     dev->SetFVF(D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1);
+    // premultiplied colours
     const DWORD rs[][2] = {{D3DRS_ZENABLE, FALSE},          {D3DRS_ZWRITEENABLE, FALSE},    {D3DRS_ALPHATESTENABLE, FALSE},
                            {D3DRS_CULLMODE, D3DCULL_NONE},  {D3DRS_LIGHTING, FALSE},        {D3DRS_FOGENABLE, FALSE},
-                           {D3DRS_ALPHABLENDENABLE, TRUE},  {D3DRS_BLENDOP, D3DBLENDOP_ADD}, {D3DRS_SRCBLEND, D3DBLEND_SRCALPHA},
+                           {D3DRS_ALPHABLENDENABLE, TRUE},  {D3DRS_BLENDOP, D3DBLENDOP_ADD}, {D3DRS_SRCBLEND, D3DBLEND_ONE},
                            {D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA}, {D3DRS_SEPARATEALPHABLENDENABLE, FALSE},
                            {D3DRS_SCISSORTESTENABLE, FALSE}, {D3DRS_STENCILENABLE, FALSE}, {D3DRS_COLORWRITEENABLE, 0xf},
-                           {D3DRS_SRGBWRITEENABLE, FALSE},  {D3DRS_FILLMODE, D3DFILL_SOLID}, {D3DRS_CLIPPLANEENABLE, 0}};
+                           {D3DRS_SRGBWRITEENABLE, FALSE},  {D3DRS_FILLMODE, D3DFILL_SOLID}, {D3DRS_CLIPPLANEENABLE, 0},
+                           {D3DRS_SHADEMODE, D3DSHADE_GOURAUD}, {D3DRS_SPECULARENABLE, FALSE}};
     for (const auto& r : rs) dev->SetRenderState(D3DRENDERSTATETYPE(r[0]), r[1]);
-    dev->SetTexture(0, g_tex);
     for (DWORD st = 1; st < 8; ++st) dev->SetTexture(st, nullptr);
     dev->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
     dev->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
@@ -486,6 +507,7 @@ void draw(IDirect3DDevice9* dev) {
     dev->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
     dev->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
     dev->SetTextureStageState(0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
+    dev->SetTextureStageState(0, D3DTSS_RESULTARG, D3DTA_CURRENT);
     dev->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
     dev->SetTextureStageState(0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
     dev->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
@@ -497,15 +519,9 @@ void draw(IDirect3DDevice9* dev) {
     dev->SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
     dev->SetSamplerState(0, D3DSAMP_SRGBTEXTURE, FALSE);
 
-    float x0 = float(int(40.0 * bd.Height / 1080.0)) - 0.5f, y0 = float((int(bd.Height) - g_panelH) / 2) - 0.5f;
-    float x1 = x0 + float(g_panelW), y1 = y0 + float(g_panelH);
-    float u = float(g_panelW) / float(g_texW), v = float(g_panelH) / float(g_texH);
-    Vertex quad[4] = {{x0, y0, 0, 1, 0xffffffff, 0, 0},
-                      {x1, y0, 0, 1, 0xffffffff, u, 0},
-                      {x0, y1, 0, 1, 0xffffffff, 0, v},
-                      {x1, y1, 0, 1, 0xffffffff, u, v}};
     if (SUCCEEDED(dev->BeginScene())) {
-        dev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, quad, sizeof(Vertex));
+        perfDraw(dev, int(bd.Width), int(bd.Height));
+        if (g_open) drawMenu(dev, bd);
         dev->EndScene();
     }
 
@@ -519,8 +535,9 @@ void draw(IDirect3DDevice9* dev) {
 }
 
 HRESULT STDMETHODCALLTYPE presentHook(IDirect3DDevice9* dev, const RECT* src, const RECT* dst, HWND wnd, const RGNDATA* dirty) {
+    perfFrame();
     AcquireSRWLockExclusive(&g_lock);
-    if (g_open) draw(dev);
+    if (g_open || perfMode() != kMonitorOff) draw(dev);
     ReleaseSRWLockExclusive(&g_lock);
     return g_present(dev, src, dst, wnd, dirty);
 }
@@ -538,18 +555,20 @@ void hookVtable(void* object, int slot, void* hook, void** original) {
 }  // namespace
 
 void setupOverlay(Memory* mem, LiveSites* sites, const Config& cfg, const std::wstring& iniPath, bool altF4) {
-    if (!mem || !sites) return;
     g_mem = mem;
     g_sites = sites;
     g_cfg = cfg;
     g_ini = iniPath;
     g_key = cfg.overlayKey;
     g_italian = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_ITALIAN;
-    buildMenu(altF4);
-    g_enabled = !g_items.empty();
+    if (cfg.overlay && mem && sites) buildMenu(altF4);
+    g_menu = !g_items.empty();
+    g_enabled = g_menu || cfg.monitor != kMonitorOff || cfg.monitorKey;
+    perfSet(cfg.monitor, cfg.monitorPosition, g_italian);
 }
 
 bool overlayEnabled() { return g_enabled; }
+bool menuEnabled() { return g_menu; }
 
 void overlayAttach(IDirect3DDevice9* device) {
     if (g_enabled && device) hookVtable(device, kPresent, reinterpret_cast<void*>(&presentHook), reinterpret_cast<void**>(&g_present));
@@ -573,7 +592,16 @@ void overlayInput(BYTE* keys) {
     }
     bool openKey = g_key > 0 && g_key < 256 && (keys[g_key] & 0x80);
     bool chord = (any & XINPUT_GAMEPAD_BACK) && (any & XINPUT_GAMEPAD_START);
-    if ((openKey && !g_prevOpenKey) || (chord && !g_prevChord))
+    bool monitorKey = g_cfg.monitorKey > 0 && g_cfg.monitorKey < 256 && (keys[g_cfg.monitorKey] & 0x80);
+    if (monitorKey && !g_prevMonitorKey) {  // off, compact, full
+        const wchar_t* names[] = {L"off", L"compact", L"full"};
+        g_cfg.monitor = (g_cfg.monitor + 1) % 3;
+        perfSet(g_cfg.monitor, g_cfg.monitorPosition, g_italian);
+        save(L"Performance", L"Monitor", names[g_cfg.monitor]);
+        g_dirty = true;
+    }
+    g_prevMonitorKey = monitorKey;
+    if (g_menu && ((openKey && !g_prevOpenKey) || (chord && !g_prevChord)))
         setOpen(!g_open, keys, pads);
     else if (g_open)
         navigate(keys, any, pads, now);

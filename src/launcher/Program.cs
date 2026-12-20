@@ -29,7 +29,8 @@ namespace Rewind
         {
             if (args.Length > 0 && args[0] == Vulkan.ProbeArgument) return Vulkan.Probe();
             Prefs.LoadLanguage();
-            string size = null, folder = null, hd = null, dr2 = null, hdOut = null, hdStage = null, restore = null;
+            string size = null, folder = null, hd = null, dr2 = null, hdOut = null, hdStage = null, restore = null, updated = null;
+            bool update = false;
             for (int i = 0; i + 1 < args.Length; i++)
             {
                 if (args[i] == "--folder") folder = args[i + 1];
@@ -41,12 +42,15 @@ namespace Rewind
                 if (args[i] == "--hd-out") hdOut = args[i + 1];
                 if (args[i] == "--hd-stage") hdStage = args[i + 1];
                 if (args[i] == "--restore") restore = args[i + 1];
+                if (args[i] == "--updated") updated = args[i + 1];
+                if (args[i] == "--update") update = true;
             }
             if (hd != null) return BuildHd(hd, dr2, folder, hdOut, hdStage);
 
             var app = new Application();
             app.Resources = Ui.LoadTheme();
-            var window = new MainWindow(folder, restore);
+            var window = new MainWindow(folder, restore) { UpdatedFrom = updated, UpdateNow = update };
+            Updates.CleanUp();
             if (CaptureDir != null)
             {
                 // out of sight, so it does not disturb who is using the PC

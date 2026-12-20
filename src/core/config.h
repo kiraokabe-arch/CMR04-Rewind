@@ -30,7 +30,7 @@ struct InputConfig {
     bool startPauses = true;    // [Controller] StartPauses: Start also acts as the Esc key
     int hudKey = 0x41;          // [HUD] HideKey: DirectInput code of the key that hides the HUD (F7), 0 = none
     uintptr_t hudFlag = 0;      // set at run time: the game's HUD switch
-    bool keyboardHooks = false; // set at run time: the in-game menu or Alt+F4 read the keyboard
+    bool keyboardHooks = false; // set at run time: the in-game menu, the performance monitor or Alt+F4 read the keyboard
 };
 
 // [Display] Window
@@ -61,6 +61,9 @@ struct Config {
     bool hdTextures = true;      // [Graphics] HdTextures: use the files of Rewind\HD in place of the game's own
     bool overlay = true;         // [Overlay] Enabled: in-game menu for the options that need no restart
     int overlayKey = 0x42;       // [Overlay] Key: DirectInput code of the key that opens it (F8)
+    int monitor = 0;             // [Performance] Monitor: 0 off, 1 compact, 2 full (MonitorMode in overlay/perf.h)
+    int monitorKey = 0x43;       // [Performance] Key: shows the next one (F9), 0 = none
+    int monitorPosition = 0;     // [Performance] Position (MonitorPosition)
     uint32_t heapExtra = 0;      // set at run time: bytes the files of Rewind\HD need in the game's memory
     InputConfig input;           // [Controller]
     bool log = true;             // [Debug] Log

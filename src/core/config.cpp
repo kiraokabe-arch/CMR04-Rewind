@@ -67,6 +67,14 @@ int parseKey(const std::wstring& s, int def) {
     return def;
 }
 
+// position of s in names, or def
+template <size_t N>
+int parseName(const std::wstring& s, const wchar_t* const (&names)[N], int def) {
+    for (size_t i = 0; i < N; ++i)
+        if (_wcsicmp(s.c_str(), names[i]) == 0) return int(i);
+    return def;
+}
+
 int parseClass(const std::wstring& s, int def) {
     struct { const wchar_t* name; int v; } names[] = {
         {L"original", kQrOriginal}, {L"random", kQrRandom}, {L"4wd", kQr4wd},
@@ -116,6 +124,9 @@ Config Config::load(const std::wstring& ini) {
     c.overlay = readBool(ini, L"Overlay", L"Enabled", c.overlay);
     c.overlayKey = parseKey(readString(ini, L"Overlay", L"Key"), c.overlayKey);
     if (!c.overlayKey) c.overlay = false;
+    c.monitor = parseName(readString(ini, L"Performance", L"Monitor"), {L"off", L"compact", L"full"}, c.monitor);
+    c.monitorKey = parseKey(readString(ini, L"Performance", L"Key"), c.monitorKey);
+    c.monitorPosition = parseName(readString(ini, L"Performance", L"Position"), {L"auto", L"topleft", L"topright", L"bottomleft", L"bottomright"}, c.monitorPosition);
     InputConfig& in = c.input;
     in.xinput = readBool(ini, L"Controller", L"XInput", in.xinput);
     in.deadzone = int(readFloat(ini, L"Controller", L"Deadzone", float(in.deadzone), 0.0f, 40.0f) + 0.5f);
@@ -152,6 +163,7 @@ Config Config::vanilla() {
     c.altF4 = false;
     c.hdTextures = false;
     c.overlay = false;
+    c.monitorKey = 0;
     return c;
 }
 
@@ -160,10 +172,10 @@ std::string Config::summary() const {
     snprintf(b, sizeof b,
              "resolution %s%dx%d %s, skip intros %d, fov aspect %.4g, widescreen HUD %d, narrow text %d, grass %.0f m, objects x%.2f, detail x%.2f, "
              "split vertical %d, three columns %d, arrows top-right %d, unlock all %d, quick race class %d, "
-             "finish box fix %d, alt+f4 %d, in-game menu %d, xinput %d (deadzone %d%%, curve %.2f, triggers %s, vibration %d%%, start pauses %d)",
+             "finish box fix %d, alt+f4 %d, in-game menu %d, monitor %d, xinput %d (deadzone %d%%, curve %.2f, triggers %s, vibration %d%%, start pauses %d)",
              width ? "" : "(game) ", width, height,
              window == WindowMode::Borderless ? "borderless" : window == WindowMode::Windowed ? "windowed" : "fullscreen", skipIntros, fovAspect, widescreenHud, narrowText, grass, objects, detail, splitVertical,
-             splitThree, arrowsTopRight, unlockAll, quickRaceClass, fixFinishBox, altF4, overlay, input.xinput, input.deadzone,
+             splitThree, arrowsTopRight, unlockAll, quickRaceClass, fixFinishBox, altF4, overlay, monitor, input.xinput, input.deadzone,
              double(input.steeringCurve), input.triggersFromCentre ? "half" : "full", input.vibration, input.startPauses);
     return b;
 }

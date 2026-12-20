@@ -12,12 +12,14 @@ namespace rw {
 class Memory;
 struct LiveSites;
 
-// In-game menu for the options that need no restart. mem/sites: where applyLive() writes;
+// What Rewind draws over the game: the in-game menu for the options that need no restart and the
+// performance monitor. mem/sites: where applyLive() writes (null without the menu);
 // cfg: the options the game started with; altF4: the Alt+F4 hook is installed.
 void setupOverlay(Memory* mem, LiveSites* sites, const Config& cfg, const std::wstring& iniPath, bool altF4);
-bool overlayEnabled();
+bool overlayEnabled();  // there is something to draw or a key to wait for
+bool menuEnabled();
 
-// Direct3D device created by the game: the menu is drawn at each Present.
+// Direct3D device created by the game: everything is drawn at each Present.
 void overlayAttach(IDirect3DDevice9* device);
 
 // Called from the game's keyboard poll (once per frame) with the key states: opens and drives

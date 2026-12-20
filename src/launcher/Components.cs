@@ -12,6 +12,37 @@ using System.Text.RegularExpressions;
 
 namespace Rewind
 {
+    static class Web
+    {
+        // The whole file in memory. progress: 0-1. Cancelled: null.
+        public static byte[] Download(string url, Action<double> progress = null, Func<bool> cancelled = null)
+        {
+            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+            var request = (HttpWebRequest)WebRequest.Create(url);
+            request.UserAgent = "CMR04Rewind/" + Updates.Current;
+            request.Timeout = request.ReadWriteTimeout = 20000;
+            using (var response = (HttpWebResponse)request.GetResponse())
+            using (Stream from = response.GetResponseStream())
+            using (var to = new MemoryStream())
+            {
+                var buffer = new byte[64 * 1024];
+                for (int n; (n = from.Read(buffer, 0, buffer.Length)) > 0;)
+                {
+                    if (cancelled != null && cancelled()) { request.Abort(); return null; }
+                    to.Write(buffer, 0, n);
+                    if (progress != null && response.ContentLength > 0) progress((double)to.Length / response.ContentLength);
+                }
+                if (response.ContentLength > 0 && to.Length < response.ContentLength) throw new IOException(T.L("La connessione si è interrotta.", "The connection was interrupted."));
+                return to.ToArray();
+            }
+        }
+
+        public static string Sha256(byte[] data)
+        {
+            using (var sha = SHA256.Create()) return string.Concat(sha.ComputeHash(data).Select(b => b.ToString("x2")));
+        }
+    }
+
     // DXVK, the one component Rewind does not carry: downloaded from its authors' releases on
     // GitHub, checked against the SHA-256 written here, and only its 32-bit d3d9.dll is kept.
     // The archive never touches the disk (some antivirus programs dislike it).
@@ -52,7 +83,7 @@ namespace Rewind
             version = null;
             if (!File.Exists(DllPath(dir))) return State.None;
             byte[] dll = File.ReadAllBytes(DllPath(dir));
-            string hash = Hash(dll);
+            string hash = Web.Sha256(dll);
             Build known = Builds.FirstOrDefault(b => b.DllSha256 == hash);
             if (known != null) { version = known.Version; return State.Installed; }
             string text = Encoding.ASCII.GetString(dll);
@@ -66,24 +97,24 @@ namespace Rewind
         public static void Install(string dir, Build build, Action<double> progress, Func<bool> cancelled)
         {
             byte[] archive;
-            try { archive = Download(build.Url, progress, cancelled); }
+            try { archive = Web.Download(build.Url, progress, cancelled); }
             catch (Exception e) when (e is WebException || e is IOException)
             {
                 if (cancelled()) return;
                 throw new IOException(T.L("GitHub non risponde: controlla la connessione a Internet e riprova.", "GitHub does not answer: check your Internet connection and try again.") + "\n\n" + e.Message);
             }
             if (archive == null) return;
-            if (Hash(archive) != build.Sha256) throw new InvalidDataException(T.L(
+            if (Web.Sha256(archive) != build.Sha256) throw new InvalidDataException(T.L(
                 "Il file scaricato non è quello atteso e non è stato installato. Riprova più tardi.",
                 "The downloaded file is not the expected one and was not installed. Try again later."));
             byte[] dll = Extract(archive, "/x32/d3d9.dll");
-            if (dll == null || Hash(dll) != build.DllSha256) throw new InvalidDataException("d3d9.dll");
+            if (dll == null || Web.Sha256(dll) != build.DllSha256) throw new InvalidDataException("d3d9.dll");
             string version;
             if (Installed(dir, out version) == State.Other) throw new InvalidOperationException("d3d9.dll");
             try
             {
                 File.WriteAllBytes(DllPath(dir), dll);
-                if (Hash(File.ReadAllBytes(DllPath(dir))) != build.DllSha256) throw new FileNotFoundException();
+                if (Web.Sha256(File.ReadAllBytes(DllPath(dir))) != build.DllSha256) throw new FileNotFoundException();
             }
             catch (Exception e) when (e is FileNotFoundException || (uint)e.HResult == 0x800700E1 || (uint)e.HResult == 0x800700E2)
             {
@@ -96,27 +127,6 @@ namespace Rewind
         {
             string version;
             if (Installed(dir, out version) == State.Installed) File.Delete(DllPath(dir));
-        }
-
-        static byte[] Download(string url, Action<double> progress, Func<bool> cancelled)
-        {
-            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
-            var request = (HttpWebRequest)WebRequest.Create(url);
-            request.UserAgent = "CMR04Rewind/" + Updates.Current;
-            request.Timeout = request.ReadWriteTimeout = 20000;
-            using (var response = (HttpWebResponse)request.GetResponse())
-            using (Stream from = response.GetResponseStream())
-            using (var to = new MemoryStream())
-            {
-                var buffer = new byte[64 * 1024];
-                for (int n; (n = from.Read(buffer, 0, buffer.Length)) > 0;)
-                {
-                    if (cancelled()) { request.Abort(); return null; }
-                    to.Write(buffer, 0, n);
-                    if (response.ContentLength > 0) progress((double)to.Length / response.ContentLength);
-                }
-                return to.ToArray();
-            }
         }
 
         // One file out of a .tar.gz, by the end of its path. Enough tar for DXVK's releases: plain
@@ -153,10 +163,6 @@ namespace Rewind
             return true;
         }
 
-        static string Hash(byte[] data)
-        {
-            using (var sha = SHA256.Create()) return string.Concat(sha.ComputeHash(data).Select(b => b.ToString("x2")));
-        }
     }
 
     // What the graphics driver offers to a 32-bit program. Asked in a separate process: overlays

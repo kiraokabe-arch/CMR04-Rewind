@@ -18,6 +18,7 @@ namespace Rewind
                 case "display": return DisplayPage();
                 case "view": return ViewPage();
                 case "split": return SplitPage();
+                case "perf": return PerformancePage();
                 case "game": return GamePage();
                 case "pad": return PadPage();
                 case "hd": return HdPage();
@@ -241,7 +242,6 @@ namespace Rewind
             pieces.Children.Add(Piece(T.L("Tempi", "Times"), s.HudTime, v => s.HudTime = v));
             pieces.Children.Add(Piece(T.L("Barra del percorso", "Progress bar"), s.HudBar, v => s.HudBar = v));
             pieces.Children.Add(Piece(T.L("Note del copilota", "Pace notes"), s.HudNotes, v => s.HudNotes = v));
-            string[] keys = new[] { T.L("Nessuno", "None") }.Concat(Enumerable.Range(1, 12).Select(k => "F" + k)).ToArray();
 
             changed = () =>
             {
@@ -263,7 +263,7 @@ namespace Rewind
                 Ui.Columns(8, cards),
                 Section("HUD"), wide, text,
                 new Ui.Row(T.L("Elementi in gara", "Shown in a race"), null, pieces),
-                Ui.Pick(T.L("Tasto per nascondere l'HUD", "Key that hides the HUD"), T.L("Per foto e video, durante la gara", "For photos and videos, during a race"), keys, Math.Max(0, Array.IndexOf(keys, s.HudKey)), i => { s.HudKey = i == 0 ? "none" : keys[i]; Touch(); }, 120),
+                KeyRow(T.L("Tasto per nascondere l'HUD", "Key that hides the HUD"), T.L("Per foto e video, durante la gara", "For photos and videos, during a race"), true, s.HudKey, k => s.HudKey = k),
                 Section(T.L("Telecamera esterna", "Chase camera")),
                 Ui.Slide(T.L("Distanza", "Distance"), null, 0.6, 2, 0.1, s.ChaseDistance, Times, v => { s.ChaseDistance = v; Touch(); }),
                 Ui.Slide(T.L("Altezza", "Height"), null, 0.5, 2.5, 0.1, s.ChaseHeight, Times, v => { s.ChaseHeight = v; Touch(); }),
@@ -321,14 +321,86 @@ namespace Rewind
             return Ui.Choice(group, Ui.Stack(new SplitArt(players, style), head, Ui.Text(about, "Caption")), on, () => { if (showing) return; set(); Touch(); }, name);
         }
 
+        // ================ performance ================
+
+        static readonly string[] MonitorValues = { "off", "compact", "full" };
+        static readonly string[] PositionValues = { "auto", "topleft", "topright", "bottomleft", "bottomright" };
+
+        FrameworkElement PerformancePage()
+        {
+            int w, h;
+            ScreenSize(out w, out h);
+            var art = new MonitorArt { Height = 300, Aspect = (double)w / h, Screen = w + " × " + h, Wide = s.WidescreenHud };
+            TextBlock note = Ui.Space(Ui.Text("", "Caption"), 0, 10);
+            note.HorizontalAlignment = HorizontalAlignment.Center;
+            string[] names = { T.L("Spento", "Off"), T.L("Compatto", "Compact"), T.L("Completo", "Full") };
+            string[] about =
+            {
+                T.L("Niente sullo schermo.", "Nothing on the screen."),
+                T.L("Una riga sopra la barra del percorso.", "One line above the progress bar."),
+                T.L("Un riquadro con il grafico grande, la memoria e la temperatura della scheda video.", "A panel with a large graph, and the memory and temperature of the graphics card."),
+            };
+            var cards = new FrameworkElement[3];
+            for (int i = 0; i < 3; i++)
+            {
+                string value = MonitorValues[i];
+                TextBlock head = Ui.Text(names[i], "Body");
+                head.FontWeight = FontWeights.SemiBold;
+                cards[i] = Ui.Choice("monitor", Ui.Stack(Ui.Space(head, 0, 0, 24, 4), Ui.Text(about[i], "Caption")), s.Monitor == value, () => { s.Monitor = value; Touch(); }, names[i]);
+            }
+            changed = () =>
+            {
+                art.Full = s.Monitor == "full";
+                art.On = s.Monitor != "off";
+                art.Place = s.MonitorPosition;
+                art.InvalidateVisual();
+                note.Text = art.On ? T.L("Qui è ingrandito: nel gioco occupa meno spazio", "Enlarged here: it takes less room in the game") :
+                    s.MonitorKey == "NONE" || s.MonitorKey == "none" ? T.L("Il misuratore è spento", "The monitor is off") : T.L("Spento all'avvio: nel gioco si accende con ", "Off at the start: in the game, turn it on with ") + s.MonitorKey;
+            };
+            changed();
+            return Column(Heading(T.L("Prestazioni", "Performance")),
+                Intro(T.L("Un misuratore davanti al gioco: fluidità, carico del PC e memoria, aggiornati mentre corri.", "A monitor over the game: smoothness, load of the PC and memory, live while you race.")),
+                Ui.Card(Ui.Stack(art, note)),
+                Section(T.L("Misuratore", "Monitor")), Ui.Columns(12, cards),
+                Section(T.L("Durante il gioco", "In the game")),
+                KeyRow(T.L("Tasto", "Key"), T.L("Passa da spento a compatto a completo", "Goes from off to compact to full"), true, s.MonitorKey, k => s.MonitorKey = k),
+                Ui.Pick(T.L("Posizione", "Position"), T.L("Automatica sta alla larga da tempi, note e tachimetro", "Automatic keeps clear of times, pace notes and speedometer"),
+                    new[] { T.L("Automatica", "Automatic"), T.L("In alto a sinistra", "Top left"), T.L("In alto a destra", "Top right"), T.L("In basso a sinistra", "Bottom left"), T.L("In basso a destra", "Bottom right") },
+                    Array.IndexOf(PositionValues, s.MonitorPosition), i => { s.MonitorPosition = PositionValues[i]; Touch(); }),
+                Section(T.L("Come si legge", "How to read it")),
+                Ui.Card(Ui.Stack(
+                    Meaning("Frame time", T.L("Quanto dura ogni fotogramma: a 60 FPS sono 16,7 ms. Una linea piatta è un gioco fluido, ogni picco è uno scatto.", "How long each frame takes: 16.7 ms at 60 FPS. A flat line is a smooth game, every spike is a stutter.")),
+                    Meaning("1% low", T.L("Gli FPS nei momenti peggiori: negli ultimi 30 secondi, 99 fotogrammi su 100 sono stati più veloci di così. Più è vicino agli FPS, meglio è.", "The FPS in the worst moments: over the last 30 seconds, 99 frames out of 100 were faster than this. The closer to the FPS, the better.")),
+                    Meaning("CPU", T.L("L'uso di tutto il processore e del core più carico. Il gioco ne usa soprattutto uno: se è lui a essere pieno, la scheda video aspetta.", "The use of the whole processor and of its busiest core. The game mostly uses one: when that one is full, the graphics card waits.")),
+                    Meaning("GPU, VRAM", T.L("Il lavoro e la memoria della scheda video. Vicino al 100% è lei a decidere gli FPS.", "The work and the memory of the graphics card. Near 100%, it is what sets the FPS.")))));
+        }
+
+        static FrameworkElement Meaning(string word, string text)
+        {
+            var d = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
+            TextBlock n = Ui.Text(word, "Body");
+            n.FontWeight = FontWeights.SemiBold;
+            n.Width = 112;
+            d.Children.Add(n);
+            d.Children.Add(Ui.Text(text, "Body", "Ink2"));
+            return d;
+        }
+
+        // Chooses a key among those the other shortcuts of Rewind do not use.
+        Ui.Row KeyRow(string title, string about, bool none, string key, Action<string> set)
+        {
+            string[] taken = { s.HudKey, s.OverlayKey, s.MonitorKey };
+            string[] keys = Enumerable.Range(none ? 0 : 1, none ? 13 : 12).Select(k => k == 0 ? "none" : "F" + k).Where(k => k == key || !taken.Contains(k)).ToArray();
+            return Ui.Pick(title, about, keys.Select(k => k == "none" ? T.L("Nessuno", "None") : k).ToArray(), Math.Max(0, Array.IndexOf(keys, key)), i => { set(keys[i]); Touch(); }, 120);
+        }
+
         // ================ game ================
 
         static readonly string[] QrValues = { "original", "random", "4wd", "2wd", "groupb", "bonus" };
 
         FrameworkElement GamePage()
         {
-            string[] keys = Enumerable.Range(1, 12).Select(k => "F" + k).ToArray();
-            Ui.Row key = Ui.Pick(T.L("Tasto del menu", "Menu key"), T.L("Sul controller: Back + Start", "On a controller: Back + Start"), keys, Math.Max(0, Array.IndexOf(keys, s.OverlayKey)), i => { s.OverlayKey = keys[i]; Touch(); }, 120);
+            Ui.Row key = KeyRow(T.L("Tasto del menu", "Menu key"), T.L("Sul controller: Back + Start", "On a controller: Back + Start"), false, s.OverlayKey, k => s.OverlayKey = k);
             changed = () => key.Enable(s.Overlay);
             changed();
             return Column(Heading(T.L("Gioco", "Game")),
@@ -414,7 +486,8 @@ namespace Rewind
                     Ui.Space(Ui.Text(T.L("Progetto amatoriale open source con licenza MIT, non affiliato a Codemasters o Electronic Arts. Serve la tua copia del gioco: qui dentro non c'è nessun suo file. Grazie ad AuToMaNiAk005 per il primo Widescreen Fix di CMR04 e agli autori di DXVK.",
                         "An open-source fan project under the MIT license, not affiliated with Codemasters or Electronic Arts. It needs your own copy of the game: none of its files are in here. Thanks to AuToMaNiAk005 for the first CMR04 Widescreen Fix and to the authors of DXVK."), "Body", "Ink2"), 0, 12), links)),
                 Section(T.L("Launcher", "Launcher")),
-                Ui.Toggle(T.L("Avvisa delle nuove versioni", "Tell me about new versions"), T.L("Controlla su GitHub all'apertura, senza scaricare nulla", "Looks on GitHub when it opens, downloads nothing"), Prefs.CheckUpdates(), Prefs.SaveCheckUpdates),
+                Ui.Toggle(T.L("Avvisa delle nuove versioni", "Tell me about new versions"), T.L("Controlla su GitHub all'apertura. Si scarica e si installa solo quando lo dici tu", "Looks on GitHub when it opens. Downloads and installs only when you say so"), Prefs.CheckUpdates(), Prefs.SaveCheckUpdates),
+                new Ui.Row(T.L("Aggiornamenti", "Updates"), T.L("Hai la versione ", "You have version ") + Updates.Current, Ui.Button(T.L("Controlla ora", "Check now"), () => Run(CheckNow))),
                 new Ui.Row(T.L("Cartella del gioco", "Game folder"), dir ?? state[0], folder),
                 new Ui.Row(T.L("Rimuovi Rewind", "Remove Rewind"), T.L("Il gioco torna originale", "The game goes back to original"), remove),
                 Section(T.L("Diagnostica", "Diagnostics")),

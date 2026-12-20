@@ -4,7 +4,6 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows;
@@ -19,7 +18,8 @@ using System.Windows.Threading;
 namespace Rewind
 {
     // The window: title bar, pages on the left, and at the bottom the state of the game folder with
-    // the Play button. The pages are in Pages.cs, HdPage.cs and DownloadsPage.cs.
+    // the Play button. The pages are in Pages.cs, HdPage.cs and DownloadsPage.cs, the
+    // news about updates in UpdateBar.cs.
     //
     // There is no "save": an option changed here reaches CMR04Rewind.ini a moment later. Only the
     // options that changed are written, because the in-game menu saves to the same file.
@@ -48,8 +48,7 @@ namespace Rewind
         ContentControl statusHost, toastHost;
         Button play;
         TextBlock maximize;
-        Button update;                       // in the title bar, when there is a new version
-        string page = "home", newVersion;
+        string page = "home";
         int dialogs;
         Action changed;                      // keeps the open page in step with the options
 
@@ -78,7 +77,7 @@ namespace Rewind
             if (restore != null && dir != null) Restore(restore);
             Build();
 
-            Loaded += (o, e) => { if (Prefs.CheckUpdates() && Program.CaptureDir == null) Updates.CheckAsync(v => Dispatcher.BeginInvoke((Action)(() => { newVersion = v; ShowUpdate(); }))); };
+            Loaded += (o, e) => Run(StartUpdates);
             Activated += (o, e) => LookAgain();
         }
 
@@ -90,22 +89,22 @@ namespace Rewind
             shell.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(232) });
             shell.ColumnDefinitions.Add(new ColumnDefinition());
             shell.RowDefinitions.Add(new RowDefinition { Height = new GridLength(40) });
+            shell.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             shell.RowDefinitions.Add(new RowDefinition());
             shell.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-            Put(new Border { Background = Ui.Brush("Nav") }, 0, 0, 3);
+            Put(new Border { Background = Ui.Brush("Nav") }, 0, 0, 4);
             TextBlock name = Ui.Text("CMR04 Rewind", "Caption", "Ink");
             Put(Ui.Space(Ui.Line(new Logo(12) { VerticalAlignment = VerticalAlignment.Center }, Ui.Space(name, 10, 0)), 18, 0), 0, 0).VerticalAlignment = VerticalAlignment.Center;
 
             maximize = new TextBlock();
             var bar = Ui.Line(
-                update = Ui.Link("", () => Open(Updates.ReleasePage)),
+                updateLink = Ui.Link("", () => { updateHidden = false; ShowUpdate(); }),
                 Ui.Space(Ui.Button(T.L("English", "Italiano"), SwitchLanguage, "QuietButton", "\uE774"), 0, 0, 8),
                 CaptionButton(new TextBlock { Text = "\uE921" }, "CaptionButton", T.L("Riduci a icona", "Minimise"), () => WindowState = WindowState.Minimized),
                 CaptionButton(maximize, "CaptionButton", T.L("Ingrandisci", "Maximise"), () => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized),
                 CaptionButton(new TextBlock { Text = "\uE8BB" }, "CloseButton", T.L("Chiudi", "Close"), Close));
             bar.HorizontalAlignment = HorizontalAlignment.Right;
-            ShowUpdate();
             foreach (UIElement b in bar.Children) WindowChrome.SetIsHitTestVisibleInChrome(b, true);
             Put(bar, 1, 0);
 
@@ -117,19 +116,25 @@ namespace Rewind
             AddNav("display", "\uE7F4", T.L("Schermo", "Display"));
             AddNav("view", "\uE890", T.L("Visuale e HUD", "View and HUD"));
             AddNav("split", "\uE89A", T.L("Schermo condiviso", "Split screen"));
+            AddNav("perf", "\uE9D2", T.L("Prestazioni", "Performance"));
             AddNav("game", "\uE804", T.L("Gioco", "Game"));
             AddNav("pad", "\uE7FC", "Controller");
             AddNav("hd", "\uE8B9", T.L("Texture HD", "HD textures"));
             AddNav("downloads", "\uE896", T.L("Download", "Downloads"));
             AddNav("about", "\uE946", "Info", Dock.Bottom);
             nav.SelectionChanged += (o, e) => { if (nav.SelectedItem != null) Show((string)((ListBoxItem)nav.SelectedItem).Tag); };
-            Put(nav, 0, 1, 2);
+            Put(nav, 0, 1, 3);
+
+            updateHost = new ContentControl { Focusable = false };
+            AutomationProperties.SetLiveSetting(updateHost, AutomationLiveSetting.Polite);
+            Put(updateHost, 1, 1);
+            ShowUpdate();
 
             scroller = new ScrollViewer { Style = Ui.Style("PageScroller") };
-            Put(scroller, 1, 1);
+            Put(scroller, 1, 2);
             toastHost = new ContentControl { Focusable = false, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(24, 0, 24, 16) };
             AutomationProperties.SetLiveSetting(toastHost, AutomationLiveSetting.Polite);
-            Put(toastHost, 1, 1);
+            Put(toastHost, 1, 2);
 
             statusHost = new ContentControl { Focusable = false };
             play = Ui.Button("", () => Run(Play), "AccentButton");
@@ -137,18 +142,12 @@ namespace Rewind
             play.Height = 44;
             play.FontSize = 16;
             var foot = new Border { BorderBrush = Ui.Brush("CardLine"), BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(32, 14, 32, 14), Child = Ui.Sides(statusHost, play, 24) };
-            Put(foot, 1, 2);
+            Put(foot, 1, 3);
 
             Content = new Grid { Background = Ui.Brush("Nav"), Children = { shell } };
             FitMaximized();
             ShowStatus();
             Select(page);
-        }
-
-        void ShowUpdate()
-        {
-            update.Visibility = newVersion == null ? Visibility.Collapsed : Visibility.Visible;
-            ((TextBlock)update.Content).Text = T.L("Nuova versione ", "New version ") + newVersion;
         }
 
         T Put<T>(T e, int column, int row, int rows = 1) where T : UIElement
@@ -198,7 +197,7 @@ namespace Rewind
 
         public void ShowSamples(Action toast, Action dialog)
         {
-            newVersion = "9.9";
+            release = new Updates.Release { Version = "9.9.0", Url = "", Size = 1500000 };
             ShowUpdate();
             Toast(T.L("Preset applicato: Massimo", "Preset applied: Maximum"), T.L("Annulla", "Undo"), () => { });
             Settle();
@@ -211,7 +210,7 @@ namespace Rewind
 
         // ---- pages ----
 
-        public static readonly string[] PageKeys = { "home", "display", "view", "split", "game", "pad", "hd", "downloads", "about" };
+        public static readonly string[] PageKeys = { "home", "display", "view", "split", "perf", "game", "pad", "hd", "downloads", "about" };
 
         public void Select(string key) { nav.SelectedItem = nav.Items.Cast<ListBoxItem>().First(i => (string)i.Tag == key); }
 
@@ -276,7 +275,7 @@ namespace Rewind
             {
                 text = T.L("Modifiche non salvate: la cartella è protetta", "Changes not saved: the folder is protected");
                 more = T.L("Servono i diritti di amministratore per scriverci", "Writing there takes administrator rights");
-                action = Ui.Button(T.L("Riavvia come amministratore", "Restart as administrator"), Elevate, null, "\uE83D");
+                action = Ui.Button(T.L("Riavvia come amministratore", "Restart as administrator"), () => Elevate(), null, "\uE83D");
             }
             else if (features < 0)
             {
@@ -405,7 +404,7 @@ namespace Rewind
         {
             try { await action(); }
             catch (Win32Exception e) when (e.NativeErrorCode == 1223) { }  // the user said no to Windows
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is Win32Exception || e is InvalidOperationException || e is System.Net.WebException)
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is Win32Exception || e is InvalidOperationException || e is InvalidDataException || e is BadImageFormatException || e is System.Net.WebException)
             {
                 Look();
                 await Tell(T.L("Non è andata a buon fine", "That did not work"), e.Message);
@@ -568,15 +567,24 @@ namespace Rewind
             return false;
         }
 
-        void Elevate()
+        // What another start of this program needs to go on from here; unsaved: with the options on screen.
+        string Arguments(bool unsaved)
         {
+            if (dir == null) return "";
+            string folder = " --folder \"" + dir.TrimEnd('\\') + "\"";
+            if (!unsaved) return folder;
             string keep = Path.Combine(Path.GetTempPath(), "CMR04Rewind-restart");
             Directory.CreateDirectory(keep);
             s.Save(Path.Combine(keep, GameFolder.IniName));
             GameFolder.WriteDxvkConf(keep, aniso, fps);
+            return folder + " --restore \"" + keep + "\"";
+        }
+
+        void Elevate(string more = "")
+        {
             try
             {
-                Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location, "--folder \"" + dir.TrimEnd('\\') + "\" --restore \"" + keep + "\"") { Verb = "runas", UseShellExecute = true });
+                Process.Start(new ProcessStartInfo(Updates.ProgramPath, Arguments(true) + more) { Verb = "runas", UseShellExecute = true });
                 dirty = false;
                 Close();
             }

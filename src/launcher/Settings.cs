@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 
 namespace Rewind
@@ -36,6 +37,8 @@ namespace Rewind
         public bool AltF4 = true, Overlay = true;
         public bool HdTextures = true;
         public string OverlayKey = "F8";
+        // [Performance]: off, compact, full; auto, topleft, topright, bottomleft, bottomright
+        public string Monitor = "off", MonitorKey = "F9", MonitorPosition = "auto";
 
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
@@ -75,6 +78,7 @@ namespace Rewind
             Settings p = name == "original" ? Original() : name == "maximum" ? Maximum(aspect) : Recommended(aspect);
             p.Width = own.Width; p.Height = own.Height; p.Window = own.Window;
             p.NarrowText = own.NarrowText; p.HudKey = own.HudKey; p.OverlayKey = own.OverlayKey;
+            p.Monitor = own.Monitor; p.MonitorKey = own.MonitorKey; p.MonitorPosition = own.MonitorPosition;
             p.Deadzone = own.Deadzone; p.TriggerDeadzone = own.TriggerDeadzone; p.TriggerRange = own.TriggerRange;
             p.SkipGameDeadzone = own.SkipGameDeadzone; p.SteeringCurve = own.SteeringCurve; p.Vibration = own.Vibration;
             if (name != "original") p.UnlockAll = own.UnlockAll;
@@ -144,7 +148,17 @@ namespace Rewind
             s.HdTextures = ini.Bool("Graphics", "HdTextures", s.HdTextures);
             s.Overlay = ini.Bool("Overlay", "Enabled", s.Overlay);
             s.OverlayKey = (ini.Str("Overlay", "Key", s.OverlayKey) ?? "F8").ToUpperInvariant();
+            s.Monitor = OneOf(ini.Str("Performance", "Monitor", null), "off", "compact", "full");
+            s.MonitorPosition = OneOf(ini.Str("Performance", "Position", null), "auto", "topleft", "topright", "bottomleft", "bottomright");
+            // files older than the monitor may already use F9 for something else
+            s.MonitorKey = (ini.Str("Performance", "Key", null) ?? new[] { "F9", "F10", "F11" }.First(k => k != s.HudKey && k != s.OverlayKey)).ToUpperInvariant();
             return s;
+        }
+
+        // The value if it is one of the names, else the first name.
+        static string OneOf(string value, params string[] names)
+        {
+            return names.FirstOrDefault(n => n.Equals(value, StringComparison.OrdinalIgnoreCase)) ?? names[0];
         }
 
         public void Save(string path) { File.WriteAllText(path, Text(), new UTF8Encoding(false)); }
@@ -199,6 +213,13 @@ namespace Rewind
             b.AppendLine("; in-game menu for the options that need no restart: key F1-F12, or Back + Start on a controller");
             b.AppendLine("Enabled=" + (Overlay ? 1 : 0));
             b.AppendLine("Key=" + OverlayKey);
+            b.AppendLine();
+            b.AppendLine("[Performance]");
+            b.AppendLine("; monitor over the game: off, compact or full; the key (F1-F12 or none) shows the next one");
+            b.AppendLine("Monitor=" + Monitor);
+            b.AppendLine("Key=" + MonitorKey);
+            b.AppendLine("; auto, topleft, topright, bottomleft or bottomright");
+            b.AppendLine("Position=" + MonitorPosition);
             b.AppendLine();
             b.AppendLine("[HUD]");
             b.AppendLine("Speedometer=" + (HudSpeedo ? 1 : 0));
