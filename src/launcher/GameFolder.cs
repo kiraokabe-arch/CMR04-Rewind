@@ -11,7 +11,7 @@ using Microsoft.Win32;
 namespace Rewind
 {
     // Everything that touches the game folder: detection, compatibility scan, install/uninstall,
-    // DXVK and dxvk.conf.
+    // dxvk.conf.
     static class GameFolder
     {
         public const string Exe = "cmr4.exe", Dll = "dinput8.dll", IniName = "CMR04Rewind.ini", LogName = "CMR04Rewind.log";
@@ -77,6 +77,13 @@ namespace Rewind
 
         public static bool Installed(string dir) { return IsRewindDll(Path.Combine(dir, Dll)); }
 
+        // The DLL in the folder is the one this launcher carries.
+        public static bool UpToDate(string dir)
+        {
+            string p = Path.Combine(dir, Dll);
+            return File.Exists(p) && File.ReadAllBytes(p).SequenceEqual(Core);
+        }
+
         public static bool ForeignDinput(string dir)
         {
             string p = Path.Combine(dir, Dll);
@@ -132,7 +139,7 @@ namespace Rewind
                 if (!replaceForeign) throw new InvalidOperationException("foreign dinput8.dll");
                 File.Copy(dll, Path.Combine(dir, Backup), true);
             }
-            File.WriteAllBytes(dll, Core);
+            if (!UpToDate(dir)) File.WriteAllBytes(dll, Core);
             s.Save(Path.Combine(dir, IniName));
         }
 
@@ -159,30 +166,7 @@ namespace Rewind
             catch (IOException) { return false; }
         }
 
-        // ---- DXVK ----
-
-        public enum DxvkState { None, Dxvk, Other }
-
-        public static DxvkState Dxvk(string dir)
-        {
-            string p = Path.Combine(dir, "d3d9.dll");
-            if (!File.Exists(p)) return DxvkState.None;
-            return Contains(File.ReadAllBytes(p), "dxvk") ? DxvkState.Dxvk : DxvkState.Other;
-        }
-
-        // DXVK shipped next to the launcher in release packages (dxvk\d3d9.dll).
-        public static string BundledDxvk()
-        {
-            string p = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dxvk", "d3d9.dll");
-            return File.Exists(p) ? p : null;
-        }
-
-        public static void InstallDxvk(string dir) { File.Copy(BundledDxvk(), Path.Combine(dir, "d3d9.dll"), true); }
-
-        public static void RemoveDxvk(string dir)
-        {
-            if (Dxvk(dir) == DxvkState.Dxvk) File.Delete(Path.Combine(dir, "d3d9.dll"));
-        }
+        // ---- dxvk.conf ----
 
         public static void ReadDxvkConf(string dir, out int aniso, out int fps)
         {

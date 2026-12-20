@@ -68,15 +68,43 @@ namespace Rewind
             };
         }
 
+        // A preset decides how the game looks and plays; the screen, the keys and the feel of the
+        // controller stay as the user set them.
+        public static Settings Preset(string name, double aspect, Settings own)
+        {
+            Settings p = name == "original" ? Original() : name == "maximum" ? Maximum(aspect) : Recommended(aspect);
+            p.Width = own.Width; p.Height = own.Height; p.Window = own.Window;
+            p.NarrowText = own.NarrowText; p.HudKey = own.HudKey; p.OverlayKey = own.OverlayKey;
+            p.Deadzone = own.Deadzone; p.TriggerDeadzone = own.TriggerDeadzone; p.TriggerRange = own.TriggerRange;
+            p.SkipGameDeadzone = own.SkipGameDeadzone; p.SteeringCurve = own.SteeringCurve; p.Vibration = own.Vibration;
+            if (name != "original") p.UnlockAll = own.UnlockAll;
+            return p;
+        }
+
         public Settings Clone() { return (Settings)MemberwiseClone(); }
 
         // ---- INI ----
 
         public static Settings Load(string path, double aspect)
         {
+            return File.Exists(path) ? From(Ini.Read(path), aspect) : Recommended(aspect);
+        }
+
+        // These options over the ones a file has now: only what differs from `before` is taken from
+        // here. The in-game menu writes the same file, and its changes must survive.
+        public Settings MergedInto(string path, Settings before, double aspect)
+        {
+            if (!File.Exists(path) || before == null) return Clone();
+            Ini file = Ini.Read(path);
+            file.Apply(Ini.Parse(before.Text()), Ini.Parse(Text()));
+            return From(file, aspect);
+        }
+
+        public bool Same(Settings other) { return Text() == other.Text(); }
+
+        static Settings From(Ini ini, double aspect)
+        {
             Settings s = Recommended(aspect);
-            if (!File.Exists(path)) return s;
-            var ini = Ini.Read(path);
             s.Width = ini.Int("Display", "Width", 0);
             s.Height = ini.Int("Display", "Height", 0);
             s.FovAspect = ParseAspect(ini.Str("Camera", "FieldOfView", null), s.FovAspect);
@@ -119,7 +147,9 @@ namespace Rewind
             return s;
         }
 
-        public void Save(string path)
+        public void Save(string path) { File.WriteAllText(path, Text(), new UTF8Encoding(false)); }
+
+        string Text()
         {
             var b = new StringBuilder();
             b.AppendLine("; CMR04 Rewind options. Edit with CMR04Rewind.exe or by hand; read at every game start.");
@@ -200,7 +230,7 @@ namespace Rewind
             b.AppendLine("Vibration=" + Vibration);
             b.AppendLine("; Start also acts as Esc (pause)");
             b.AppendLine("StartPauses=" + (StartPauses ? 1 : 0));
-            File.WriteAllText(path, b.ToString(), new UTF8Encoding(false));
+            return b.ToString();
         }
 
         public static string FormatAspect(double a)
@@ -233,11 +263,23 @@ namespace Rewind
     {
         readonly Dictionary<string, string> values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-        public static Ini Read(string path)
+        public static Ini Read(string path) { return Parse(File.ReadAllText(path)); }
+
+        // Takes over the values that changed between two versions of a file.
+        public void Apply(Ini before, Ini after)
+        {
+            foreach (var v in after.values)
+            {
+                string old;
+                if (!before.values.TryGetValue(v.Key, out old) || old != v.Value) values[v.Key] = v.Value;
+            }
+        }
+
+        public static Ini Parse(string text)
         {
             var ini = new Ini();
             string section = "";
-            foreach (string raw in File.ReadAllLines(path))
+            foreach (string raw in text.Split('\n'))
             {
                 string line = raw;
                 int sc = line.IndexOf(';');

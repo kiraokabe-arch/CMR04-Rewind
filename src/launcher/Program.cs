@@ -1,34 +1,87 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Windows.Forms;
+using System.Reflection;
+using System.Runtime.Versioning;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+
+[assembly: AssemblyTitle("CMR04 Rewind")]
+[assembly: AssemblyProduct("CMR04 Rewind")]
+[assembly: AssemblyCopyright("MIT License")]
+[assembly: AssemblyVersion(Rewind.Updates.Current + ".0")]
+[assembly: TargetFramework(".NETFramework,Version=v4.8")]  // sharp on every monitor, TLS 1.2
 
 namespace Rewind
 {
     static class Program
     {
+        public static string CaptureDir;
+
         // CMR04Rewind.exe [--folder "C:\Games\CMR04"]
         // CMR04Rewind.exe --hd spa|uk|...|all --dr2 "C:\Games\DiRT Rally 2.0" [--folder ...] [--hd-stage spa11] [--hd-out DIR]
-        //   builds the HD textures without the window; what it did is in <out>uild.log
+        //   builds the HD textures without the window; what it did is in <out>\build.log
+        // CMR04Rewind.exe --capture DIR [--lang it|en] [--size 1160x800] [--folder ...]   development: a picture of every page
         [STAThread]
-        static void Main(string[] args)
+        static int Main(string[] args)
         {
-            Application.EnableVisualStyles();
-            Application.SetCompatibleTextRenderingDefault(false);
+            if (args.Length > 0 && args[0] == Vulkan.ProbeArgument) return Vulkan.Probe();
             Prefs.LoadLanguage();
-            string folder = null, capture = null, hd = null, dr2 = null, hdOut = null, hdStage = null;
+            string size = null, folder = null, hd = null, dr2 = null, hdOut = null, hdStage = null, restore = null;
             for (int i = 0; i + 1 < args.Length; i++)
             {
                 if (args[i] == "--folder") folder = args[i + 1];
-                if (args[i] == "--capture") capture = args[i + 1];
+                if (args[i] == "--capture") CaptureDir = args[i + 1];
+                if (args[i] == "--size") size = args[i + 1];
                 if (args[i] == "--lang") T.Italian = args[i + 1] == "it";
                 if (args[i] == "--hd") hd = args[i + 1];
                 if (args[i] == "--dr2") dr2 = args[i + 1];
                 if (args[i] == "--hd-out") hdOut = args[i + 1];
                 if (args[i] == "--hd-stage") hdStage = args[i + 1];
+                if (args[i] == "--restore") restore = args[i + 1];
             }
-            if (hd != null) { Environment.Exit(BuildHd(hd, dr2, folder, hdOut, hdStage)); return; }
-            Application.Run(new MainForm(folder) { CaptureDir = capture });
+            if (hd != null) return BuildHd(hd, dr2, folder, hdOut, hdStage);
+
+            var app = new Application();
+            app.Resources = Ui.LoadTheme();
+            var window = new MainWindow(folder, restore);
+            if (CaptureDir != null)
+            {
+                // out of sight, so it does not disturb who is using the PC
+                window.WindowStartupLocation = WindowStartupLocation.Manual;
+                window.Left = -20000;
+                if (size != null) { window.Width = int.Parse(size.Split('x')[0]); window.Height = int.Parse(size.Split('x')[1]); }
+                window.ShowActivated = window.ShowInTaskbar = false;
+                window.ContentRendered += (o, e) => { window.Capture(CaptureDir); app.Shutdown(); };
+            }
+            return app.Run(window);
+        }
+
+        // Pictures of the pages at twice the size of a normal screen, then of a message and a question.
+        static void Capture(this MainWindow w, string folder)
+        {
+            Directory.CreateDirectory(folder);
+            for (int i = 0; i < MainWindow.PageKeys.Length; i++)
+            {
+                w.Select(MainWindow.PageKeys[i]);
+                do w.Settle(); while (w.Waiting);
+                w.Settle();
+                w.Picture(folder, i + "-" + MainWindow.PageKeys[i]);
+            }
+            w.Select("home");
+            w.ShowSamples(() => w.Picture(folder, "toast"), () => w.Picture(folder, "dialog"));
+        }
+
+        static void Picture(this MainWindow w, string folder, string name)
+        {
+            var root = (FrameworkElement)w.Content;
+            var bmp = new RenderTargetBitmap((int)(root.ActualWidth * 2), (int)(root.ActualHeight * 2), 192, 192, PixelFormats.Pbgra32);
+            bmp.Render(root);
+            var png = new PngBitmapEncoder();
+            png.Frames.Add(BitmapFrame.Create(bmp));
+            using (FileStream f = File.Create(Path.Combine(folder, name + (T.Italian ? "-it" : "-en") + ".png"))) png.Save(f);
         }
 
         static int BuildHd(string which, string dr2, string folder, string outRoot, string stage)

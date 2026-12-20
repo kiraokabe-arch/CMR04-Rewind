@@ -68,23 +68,28 @@ Same start line, same car, 3440×1440:
 |:---:|:---:|
 | ![The in-game menu over a race](docs/images/ingame-menu.jpg) | ![The launcher](docs/images/launcher.png) |
 
+| See the field of view before you play | Get DXVK with one click |
+|:---:|:---:|
+| ![The launcher's view page](docs/images/launcher-view.png) | ![The launcher's downloads page](docs/images/launcher-downloads.png) |
+
 ## Quick start
 
 You need your own copy of Colin McRae Rally 04 for PC, already working, and Windows 10 or 11.
 
 1. Download `CMR04Rewind.exe` from the [latest release](https://github.com/kiraokabe-arch/CMR04-Rewind/releases/latest) and open it.
 2. Choose the folder that contains `cmr4.exe`. The launcher tells you which features your copy supports.
-3. Pick a preset, press **Save and install**, then **Play**.
+3. Pick a preset and press **Install and play**. From then on every change is saved as you make it.
 
-To go back to the original game, press **Uninstall**.
+To go back to the original game, press **Remove** on the first page.
 
 > [!NOTE]
 > The launcher is not code-signed, so Windows SmartScreen may warn you the first time. The release
 > page lists its SHA-256, and you can [build it yourself](#building) with one command.
 
 > [!TIP]
-> [DXVK](https://github.com/doitsujin/dxvk/releases) is optional but recommended: put its 32-bit
-> (`x32`) `d3d9.dll` next to `cmr4.exe` and the launcher can also set 16× anisotropic filtering and a frame rate limit.
+> [DXVK](https://github.com/doitsujin/dxvk) is optional but recommended: it adds 16× anisotropic filtering and a frame
+> rate limit. The **Downloads** page gets the right version for your graphics card from its official release and installs it
+> with one click. Nothing else is needed: no DirectX, .NET or Visual C++ packages.
 
 ## HD textures, from your own DiRT Rally 2.0
 

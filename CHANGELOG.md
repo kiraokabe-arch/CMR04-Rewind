@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.0 (2026-12-20)
+
+- New launcher interface: dark, with a page for each subject, previews of the field of view, the HUD,
+  the split screen and the steering curve, and one Play button that installs or updates Rewind by itself.
+- Options are saved as they change, without a Save button. Only what changed is written, so what was
+  set in the in-game menu stays. Presets and profiles can be undone, and presets no longer touch the
+  resolution, the window mode, the keys and the controller tuning.
+- Downloads page: DXVK is downloaded from its official GitHub release, checked against a SHA-256
+  written in the launcher and installed with one click; it can be updated and removed the same way.
+  The version depends on the graphics driver: 3.2.1 with Vulkan 1.4, 2.6.2 with Vulkan 1.3. The page
+  also checks the graphics driver, the Windows video components and DiRT Rally 2.0.
+- The launcher is sharp on high-DPI monitors, works with the keyboard and screen readers, and shows
+  why an option is not available.
+
 ## 0.1.0 (2026-12-19)
 
 First release.

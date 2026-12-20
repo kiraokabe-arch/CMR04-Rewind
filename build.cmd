@@ -32,7 +32,10 @@ set "CSC=%VS%\MSBuild\Current\Bin\Roslyn\csc.exe"
 set "REF=%ProgramFiles(x86)%\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8.1"
 if not exist "%REF%\mscorlib.dll" set "REF=%ProgramFiles(x86)%\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8"
 if not exist "%REF%\mscorlib.dll" set "REF=%WINDIR%\Microsoft.NET\Framework\v4.0.30319"
-"%CSC%" /nologo /noconfig /nostdlib+ /target:winexe /platform:x86 /optimize+ /warnaserror+ /langversion:7.3 /reference:"%REF%\mscorlib.dll" /reference:"%REF%\System.dll" /reference:"%REF%\System.Core.dll" /reference:"%REF%\System.Drawing.dll" /reference:"%REF%\System.Windows.Forms.dll" /reference:"%REF%\System.Numerics.dll" /win32manifest:src\launcher\app.manifest /resource:out\dinput8.dll,Rewind.core.dll %MAPS% /out:out\CMR04Rewind.exe src\launcher\*.cs src\launcher\hd\*.cs >out\build-launcher.log || ( type out\build-launcher.log & goto :fail )
+rem the WPF assemblies sit in a folder of their own when only the runtime is there
+set "WPF=%REF%\"
+if not exist "%WPF%PresentationCore.dll" set "WPF=%REF%\WPF\"
+"%CSC%" /nologo /noconfig /nostdlib+ /target:winexe /platform:x86 /optimize+ /warnaserror+ /langversion:7.3 /reference:"%REF%\mscorlib.dll" /reference:"%REF%\System.dll" /reference:"%REF%\System.Core.dll" /reference:"%WPF%WindowsBase.dll" /reference:"%WPF%PresentationCore.dll" /reference:"%WPF%PresentationFramework.dll" /reference:"%REF%\System.Xaml.dll" /reference:"%REF%\System.Xml.dll" /reference:"%REF%\System.Numerics.dll" /win32manifest:src\launcher\app.manifest /win32icon:src\launcher\app.ico /resource:src\launcher\Theme.xaml,Rewind.Theme.xaml /resource:out\dinput8.dll,Rewind.core.dll %MAPS% /out:out\CMR04Rewind.exe src\launcher\*.cs src\launcher\hd\*.cs >out\build-launcher.log || ( type out\build-launcher.log & goto :fail )
 rem the HD texture converter works on large pictures: let the 32-bit launcher use 4 GB
 editbin /nologo /LARGEADDRESSAWARE out\CMR04Rewind.exe >>out\build-launcher.log || ( type out\build-launcher.log & goto :fail )
 
