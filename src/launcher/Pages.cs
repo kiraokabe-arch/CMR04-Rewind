@@ -369,7 +369,7 @@ namespace Rewind
                     Array.IndexOf(PositionValues, s.MonitorPosition), i => { s.MonitorPosition = PositionValues[i]; Touch(); }),
                 Section(T.L("Come si legge", "How to read it")),
                 Ui.Card(Ui.Stack(
-                    Meaning("Frame time", T.L("Quanto dura ogni fotogramma: a 60 FPS sono 16,7 ms. Una linea piatta è un gioco fluido, ogni picco è uno scatto.", "How long each frame takes: 16.7 ms at 60 FPS. A flat line is a smooth game, every spike is a stutter.")),
+                    Meaning("Frame time", T.L("Quanto dura ogni fotogramma: a 60 FPS sono 16,7 ms. Una linea piatta è un gioco fluido, ogni picco è uno scatto. Con un limite di FPS è normale che sia un po' frastagliata.", "How long each frame takes: 16.7 ms at 60 FPS. A flat line is a smooth game, every spike is a stutter. With a frame rate limit it is normally a little jagged.")),
                     Meaning("1% low", T.L("Gli FPS nei momenti peggiori: negli ultimi 30 secondi, 99 fotogrammi su 100 sono stati più veloci di così. Più è vicino agli FPS, meglio è.", "The FPS in the worst moments: over the last 30 seconds, 99 frames out of 100 were faster than this. The closer to the FPS, the better.")),
                     Meaning("CPU", T.L("L'uso di tutto il processore e del core più carico. Il gioco ne usa soprattutto uno: se è lui a essere pieno, la scheda video aspetta.", "The use of the whole processor and of its busiest core. The game mostly uses one: when that one is full, the graphics card waits.")),
                     Meaning("GPU, VRAM", T.L("Il lavoro e la memoria della scheda video. Vicino al 100% è lei a decidere gli FPS.", "The work and the memory of the graphics card. Near 100%, it is what sets the FPS.")))));
