@@ -50,6 +50,10 @@ Stessa partenza, stessa auto, 3440×1440:
 - Xbox e DualSense (USB o Bluetooth), con grilletti separati, sterzo analogico e vibrazione
 - Zona morta e curva dello sterzo regolabili
 
+**📈 Misuratore delle prestazioni**
+- <kbd>F9</kbd> lo mostra davanti al gioco, compatto o completo: FPS, 1% low e un grafico del frame time che si muove a ogni fotogramma
+- Uso del processore, del core più carico e della scheda video, temperatura, memoria video, RAM e risoluzione
+
 **⚙️ Comodità**
 - Menu in gioco: <kbd>F8</kbd>, o Back + Start sul controller. Quasi tutte le opzioni cambiano mentre giochi
 - Subito alla schermata del titolo, <kbd>Alt</kbd>+<kbd>F4</kbd> che funziona, <kbd>F7</kbd> per nascondere l'HUD nelle foto
@@ -61,6 +65,12 @@ Stessa partenza, stessa auto, 3440×1440:
 ![Tre giocatori in tre colonne](docs/images/split-3.jpg)
 
 ![Due giocatori affiancati](docs/images/split-2.jpg)
+
+### Guarda come gira
+
+![Il misuratore completo durante una gara](docs/images/monitor-full.jpg)
+
+![Il misuratore compatto](docs/images/monitor-compact.jpg)
 
 ### Cambia le opzioni mentre giochi
 
@@ -81,6 +91,8 @@ Servono la tua copia di Colin McRae Rally 04 per PC, già funzionante, e Windows
 3. Scegli un preset e premi **Installa e gioca**. Da lì in poi ogni modifica si salva da sola.
 
 Per tornare al gioco originale premi **Rimuovi** nella prima pagina.
+
+Quando esce una versione nuova il launcher te lo dice alla prossima apertura e la installa con un clic.
 
 > [!NOTE]
 > Il launcher non è firmato digitalmente, quindi la prima volta Windows SmartScreen può mostrare un

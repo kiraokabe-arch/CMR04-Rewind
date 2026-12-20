@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 using Microsoft.Win32;
 
 namespace Rewind
@@ -148,6 +149,16 @@ namespace Rewind
 
         // ---- install / uninstall ----
 
+        // An antivirus likes to open a file just when it changes: insist for three seconds.
+        public static void Patiently(Action action)
+        {
+            for (int i = 0; ; i++)
+            {
+                try { action(); return; }
+                catch (IOException e) when (i < 30 && ((uint)e.HResult == 0x80070020 || (uint)e.HResult == 0x80070021)) { Thread.Sleep(100); }
+            }
+        }
+
         public static void Install(string dir, Settings s, bool replaceForeign)
         {
             string dll = Path.Combine(dir, Dll);
@@ -156,7 +167,7 @@ namespace Rewind
                 if (!replaceForeign) throw new InvalidOperationException("foreign dinput8.dll");
                 File.Copy(dll, Path.Combine(dir, Backup), true);
             }
-            if (!UpToDate(dir)) File.WriteAllBytes(dll, Core);
+            if (!UpToDate(dir)) Patiently(() => File.WriteAllBytes(dll, Core));
             s.Save(Path.Combine(dir, IniName));
         }
 

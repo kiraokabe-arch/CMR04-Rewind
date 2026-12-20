@@ -113,7 +113,7 @@ namespace Rewind
             if (Installed(dir, out version) == State.Other) throw new InvalidOperationException("d3d9.dll");
             try
             {
-                File.WriteAllBytes(DllPath(dir), dll);
+                GameFolder.Patiently(() => File.WriteAllBytes(DllPath(dir), dll));
                 if (Web.Sha256(File.ReadAllBytes(DllPath(dir))) != build.DllSha256) throw new FileNotFoundException();
             }
             catch (Exception e) when (e is FileNotFoundException || (uint)e.HResult == 0x800700E1 || (uint)e.HResult == 0x800700E2)

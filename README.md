@@ -50,6 +50,10 @@ Same start line, same car, 3440×1440:
 - Xbox and DualSense (USB or Bluetooth), with separate triggers, analog steering and vibration
 - Adjustable deadzone and steering curve
 
+**📈 Performance monitor**
+- <kbd>F9</kbd> shows it over the game, compact or full: FPS, 1% low and a frame time graph that moves with every frame
+- Use of the processor, its busiest core and the graphics card, temperature, video memory, RAM and resolution
+
 **⚙️ Comfort**
 - In-game menu: <kbd>F8</kbd>, or Back + Start on a controller. Most options change while you play
 - Straight to the title screen, <kbd>Alt</kbd>+<kbd>F4</kbd> that works, <kbd>F7</kbd> to hide the HUD for photos
@@ -61,6 +65,12 @@ Same start line, same car, 3440×1440:
 ![Three players in three columns](docs/images/split-3.jpg)
 
 ![Two players side by side](docs/images/split-2.jpg)
+
+### See how it runs
+
+![The full performance monitor during a race](docs/images/monitor-full.jpg)
+
+![The compact performance monitor](docs/images/monitor-compact.jpg)
 
 ### Change it while you play
 
@@ -81,6 +91,8 @@ You need your own copy of Colin McRae Rally 04 for PC, already working, and Wind
 3. Pick a preset and press **Install and play**. From then on every change is saved as you make it.
 
 To go back to the original game, press **Remove** on the first page.
+
+When a new version comes out the launcher tells you at the next start, and installs it with one click.
 
 > [!NOTE]
 > The launcher is not code-signed, so Windows SmartScreen may warn you the first time. The release

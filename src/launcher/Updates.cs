@@ -107,7 +107,7 @@ namespace Rewind
             bool moved = false, replaced = false;
             try
             {
-                File.WriteAllBytes(fresh, program);
+                GameFolder.Patiently(() => File.WriteAllBytes(fresh, program));
                 if (Web.Sha256(File.ReadAllBytes(fresh)) != r.Sha256) throw new IOException("SHA-256");
                 AssemblyName name = AssemblyName.GetAssemblyName(fresh);
                 if (name.Name != "CMR04Rewind" || Number(name.Version.ToString()) != Number(r.Version)) throw new InvalidDataException(T.L(
@@ -118,22 +118,23 @@ namespace Rewind
                     try { File.Delete(exe + ".old" + i); old = exe + ".old" + i; }
                     catch (UnauthorizedAccessException) when (i < 9) { }  // another window still runs from it
                 }
-                File.Move(exe, old);
+                GameFolder.Patiently(() => File.Move(exe, old));
                 moved = true;
-                File.Move(fresh, exe);
+                GameFolder.Patiently(() => File.Move(fresh, exe));
                 replaced = true;
                 Process.Start(new ProcessStartInfo(exe, "--updated " + Current + arguments) { UseShellExecute = false });
             }
             catch (Exception)
             {
-                if (replaced) File.Delete(exe);
-                if (moved) File.Move(old, exe);
-                if (File.Exists(fresh)) File.Delete(fresh);
+                if (replaced) GameFolder.Patiently(() => File.Delete(exe));
+                if (moved) GameFolder.Patiently(() => File.Move(old, exe));
+                try { File.Delete(fresh); }
+                catch (IOException) { }  // still in use: CleanUp() gets it at the next start
                 throw;
             }
         }
 
-        // Deletes the previous program, once it has closed.
+        // Deletes the previous program, once it has closed, and what a failed update left.
         public static void CleanUp()
         {
             string dir = Path.GetDirectoryName(ProgramPath), name = Path.GetFileName(ProgramPath);
@@ -143,7 +144,7 @@ namespace Rewind
                 {
                     try
                     {
-                        string[] left = Directory.GetFiles(dir, name + ".old?");
+                        string[] left = Directory.GetFiles(dir, name + ".old?").Concat(Directory.GetFiles(dir, name + ".new")).ToArray();
                         if (left.Length == 0) return;
                         foreach (string f in left) File.Delete(f);
                     }

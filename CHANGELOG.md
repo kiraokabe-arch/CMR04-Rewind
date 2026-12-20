@@ -11,6 +11,17 @@
   written in the launcher and installed with one click; it can be updated and removed the same way.
   The version depends on the graphics driver: 3.2.1 with Vulkan 1.4, 2.6.2 with Vulkan 1.3. The page
   also checks the graphics driver, the Windows video components and DiRT Rally 2.0.
+- Performance monitor over the game (F9, the in-game menu or the new Performance page), compact or
+  full: frame rate, 1% low, a frame time graph that moves with every frame, use of the processor and
+  of its busiest core, use, memory and temperature of the graphics card, RAM and resolution. It works
+  with any graphics card, with or without DXVK, and costs about 0.1 ms per frame.
+- The launcher updates itself: when a new release is out, a bar tells what is new and, after a click,
+  downloads it, checks its SHA-256 against the one GitHub publishes, replaces the program and opens it
+  again. The copy of Rewind in the game folder follows. If anything goes wrong the old version stays.
+  Version 0.1.0 cannot do this: download 0.2.0 by hand.
+- Two launcher windows opened together for the first time no longer get in each other's way.
+- A file an antivirus is busy reading no longer makes an installation or an update fail: the launcher
+  tries again for a few seconds.
 - The launcher is sharp on high-DPI monitors, works with the keyboard and screen readers, and shows
   why an option is not available.
 
