@@ -432,7 +432,8 @@ namespace Rewind
             int gw, gh;
             GameFolder.GameResolution(out gw, out gh);
             double aspect = gw > 0 ? (double)gw / gh : (double)deskW / deskH;
-            s = dir == null ? Settings.Recommended(aspect) : Settings.Load(IniPath, aspect);
+            bool waiting = dir != null && !GameFolder.Installed(dir) && File.Exists(Prefs.PendingPath);
+            s = dir == null ? Settings.Recommended(aspect) : Settings.Load(waiting ? Prefs.PendingPath : IniPath, aspect);
             aniso = fps = 0;
             if (dir != null) GameFolder.ReadDxvkConf(dir, out aniso, out fps);
             Remember();
@@ -446,8 +447,9 @@ namespace Rewind
             if (!dirty || dir == null) return;
             try
             {
-                s = s.MergedInto(IniPath, saved, Aspect());
-                s.Save(IniPath);
+                // until Rewind is installed the game folder is left alone
+                if (!installed) Prefs.SavePending(s);
+                else (s = s.MergedInto(IniPath, saved, Aspect())).Save(IniPath);
                 WriteDxvkConf();
                 Remember();
                 blocked = false;
@@ -599,7 +601,9 @@ namespace Rewind
                     "The game folder has a dinput8.dll that is not Rewind's. If you replace it, a copy stays as dinput8.dll.rewind-backup and goes back to its place when you remove Rewind."),
                 T.L("Sostituisci", "Replace"), T.L("Annulla", "Cancel")) != 0) return false;
             saveTimer.Stop();
-            GameFolder.Install(dir, s = s.MergedInto(IniPath, saved, Aspect()), foreign);
+            if (installed) s = s.MergedInto(IniPath, saved, Aspect());
+            GameFolder.Install(dir, s, foreign);
+            File.Delete(Prefs.PendingPath);
             WriteDxvkConf();
             Remember();
             blocked = false;
@@ -629,6 +633,7 @@ namespace Rewind
                 T.L("Rimuovi", "Remove"), T.L("Annulla", "Cancel")) != 0) return;
             dirty = false;
             GameFolder.Uninstall(dir);
+            File.Delete(Prefs.PendingPath);
             SetFolder(dir);
             Rebuild();
             Toast(T.L("Rewind rimosso: il gioco è di nuovo quello originale", "Rewind removed: the game is the original one again"));

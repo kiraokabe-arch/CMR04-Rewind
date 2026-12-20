@@ -44,6 +44,10 @@ namespace Rewind
             return Directory.GetFiles(d, "*.ini").Select(Path.GetFileNameWithoutExtension).OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase).ToList();
         }
 
+        // Options chosen before Rewind is installed.
+        public static string PendingPath { get { return Path.Combine(Folder, "pending.ini"); } }
+        public static void SavePending(Settings s) { Directory.CreateDirectory(Folder); s.Save(PendingPath); }
+
         static string Read(string name)
         {
             try

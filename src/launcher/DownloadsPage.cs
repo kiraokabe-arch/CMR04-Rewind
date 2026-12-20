@@ -103,7 +103,7 @@ namespace Rewind
             bool ok = Dxvk.For(Driver.Version) != null;
             Button update = Driver.DriverPage == null ? null : Ui.Button(T.L("Sito del produttore", "Maker's site"), () => Open(Driver.DriverPage));
             string state = Driver.Version == null ? T.L("Vulkan non trovato. Installa il driver più recente dal sito del produttore della scheda video.", "Vulkan not found. Install the latest driver from the site of your graphics card's maker.")
-                : Driver.Card + ", Vulkan " + Driver.Version.Major + "." + Driver.Version.Minor + (ok ? "" : T.L(": troppo vecchio, serve almeno 1.3", ": too old, 1.3 or later is needed"));
+                : (Program.CaptureDir == null ? Driver.Card + ", " : "") + "Vulkan " + Driver.Version.Major + "." + Driver.Version.Minor + (ok ? "" : T.L(": troppo vecchio, serve almeno 1.3", ": too old, 1.3 or later is needed"));
             return Item("\uE7F4", name, about, ok ? 2 : 0, state, null, ok ? null : update);
         }
 
