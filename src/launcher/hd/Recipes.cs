@@ -131,6 +131,80 @@ namespace Rewind.Hd
             return alpha.Resize(w, h, Filter.Bicubic);
         }
 
+        // ---- burnt trees
+
+        static readonly byte[] PaleBark = { 206, 201, 190 };  // the trunk of a gum tree in CMR04's Australia
+
+        // Nearly black wood (the burnt trees of the 2004 game) made pale like the gum trees around
+        // it. The grain and the light and shade of the trunk stay; leaves, embers and earth are left
+        // alone. across: the trunks run across the picture (a far tree drawn on its side).
+        public static Pic Whiten(Pic image, int scale, bool across)
+        {
+            int w = image.W, h = image.H, n = w * h;
+            Pic rgb = image.Rgb(), alpha = image.Alpha(), wood = new Pic(w, h, 1), other = new Pic(w, h, 1);
+            for (int i = 0; i < n; i++)
+            {
+                int r = rgb.D[i * 3], g = rgb.D[i * 3 + 1], b = rgb.D[i * 3 + 2], hi = Math.Max(r, b);
+                bool green = g * 100 > hi * 108;
+                if (green || (r - b) * 100 > r * 30 + 800) other.D[i] = 255;  // leaves; earth and dead leaves are brown
+                if (!green && r + g + b < 165 && alpha.D[i] > 127 && (hi - Math.Min(g, b)) * 100 < hi * 40 + 1200) wood.D[i] = 255;  // charcoal is grey
+            }
+            // charcoal has light flecks: close them, so the trunk is one piece
+            int k = 2 * (scale / 2) + 1;
+            wood = Majority(wood.Rank(k, true).Rank(k, false), k);
+            // a trunk is long; dark gaps between the leaves and dark ground are not, along the trunks
+            int reach = 3 * scale;
+            wood = Line(Line(wood, reach, across, false), reach, across, true);
+            for (int i = 0; i < n; i++) if (other.D[i] == 255 || alpha.D[i] <= 127) wood.D[i] = 0;
+            Pic lum = rgb.Luma(), low = lum.Blur(scale * 1.5 + 0.5), shade = lum.Blur(scale * 4 + 1);
+            double mean = wood.Count255() > 0 ? Math.Max(lum.Mean(wood)[0], 1) : 1;
+            Pic pale = new Pic(w, h, 3);
+            for (int i = 0; i < n; i++)
+            {
+                double light = Math.Min(Math.Max(0.72 + 0.28 * shade.D[i] / mean, 0.72), 1.12);
+                int grain = Math.Max(0, Math.Min(255, lum.D[i] - low.D[i] + 128)) - 128;
+                for (int c = 0; c < 3; c++) pale.D[i * 3 + c] = Clip(PaleBark[c] * light + grain * 0.9);
+            }
+            return Pic.Composite(pale, rgb, wood.Blur(Math.Max(0.6, scale * 0.35))).WithAlpha(alpha);
+        }
+
+        // Majority of a k x k square: the median of a black and white picture.
+        static Pic Majority(Pic mask, int k)
+        {
+            int r = k / 2, w = mask.W, h = mask.H;
+            var o = new Pic(w, h, 1);
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    int on = 0;
+                    for (int dy = -r; dy <= r; dy++)
+                        for (int dx = -r; dx <= r; dx++)
+                            if (mask.D[Math.Max(0, Math.Min(h - 1, y + dy)) * w + Math.Max(0, Math.Min(w - 1, x + dx))] >= 128) on++;
+                    o.D[y * w + x] = (byte)(on * 2 > k * k ? 255 : 0);
+                }
+            return o;
+        }
+
+        // The least (or largest) of 2r+1 texels along a line, across or up; nothing beyond the edges.
+        static Pic Line(Pic mask, int r, bool across, bool largest)
+        {
+            int w = mask.W, h = mask.H;
+            var o = new Pic(w, h, 1);
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    int best = largest ? 0 : 255;
+                    for (int d = -r; d <= r; d++)
+                    {
+                        int xx = across ? x + d : x, yy = across ? y : y + d;
+                        int v = xx < 0 || yy < 0 || xx >= w || yy >= h ? 0 : mask.D[yy * w + xx];
+                        best = largest ? Math.Max(best, v) : Math.Min(best, v);
+                    }
+                    o.D[y * w + x] = (byte)best;
+                }
+            return o;
+        }
+
         // ---- plants
 
         // Boxes of the separate cut-outs of a DR2 foliage atlas, largest first.

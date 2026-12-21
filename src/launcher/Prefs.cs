@@ -34,6 +34,10 @@ namespace Rewind
         public static bool CheckUpdates() { return Read("updates.txt") != "0"; }
         public static void SaveCheckUpdates(bool on) { Write("updates.txt", on ? "1" : "0"); }
 
+        // The guided setup: null when it was never opened, false when it was left half way.
+        public static bool? SetupDone() { string v = Read("setup.txt"); return v == null ? (bool?)null : v != "0"; }
+        public static void SaveSetup(bool done) { Write("setup.txt", done ? "1" : "0"); }
+
         // Profiles: complete option sets saved as INI files.
         public static string ProfilePath(string name) { return Path.Combine(Folder, "profiles", name.Trim() + ".ini"); }
 

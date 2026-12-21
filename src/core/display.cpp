@@ -5,13 +5,16 @@
 //  - turns the device into a windowed one (IDirect3D9::CreateDevice and
 //    IDirect3DDevice9::Reset, hooked in their virtual tables, so it works with any d3d9.dll);
 //  - lets through to the game only the WM_SIZE messages that change something (windowProc).
-// The same device hooks hand the device to the in-game menu, in every mode.
+// The same device hooks hand the device to what Rewind draws over the game, in every mode.
 #include "display.h"
 
 #include <windows.h>
 #include <d3d9.h>
 
+#include <cstdio>
+
 #include "overlay/overlay.h"
+#include "overlay/uidepth.h"
 #include "regshim.h"
 
 namespace rw {
@@ -19,9 +22,9 @@ namespace rw {
 namespace {
 
 WindowMode g_mode = WindowMode::Fullscreen;
-bool g_overlay = false;
 int g_w = 0, g_h = 0;  // back buffer size (the game resolution)
 HWND g_window = nullptr;
+std::wstring g_log;     // CMR04Rewind.log, empty without a log
 WNDPROC g_gameProc = nullptr;           // the game's own window procedure, under windowProc
 WPARAM g_sizeType = WPARAM(-1);         // the last WM_SIZE the game was given
 LPARAM g_size = -1;
@@ -153,6 +156,7 @@ void copyBack(const D3DPRESENT_PARAMETERS& w, D3DPRESENT_PARAMETERS* pp) {
 }
 
 HRESULT STDMETHODCALLTYPE resetHook(IDirect3DDevice9* dev, D3DPRESENT_PARAMETERS* pp) {
+    uiDepthForget();
     if (!pp || g_mode == WindowMode::Fullscreen) return g_reset(dev, pp);
     D3DPRESENT_PARAMETERS w = windowed(*pp);
     HRESULT hr = g_reset(dev, &w);
@@ -178,12 +182,17 @@ HRESULT STDMETHODCALLTYPE createDeviceHook(IDirect3D9* d3d, UINT adapter, D3DDEV
         D3DPRESENT_PARAMETERS w = windowed(*pp);
         hr = g_createDevice(d3d, adapter, type, focus, flags, &w, out);
         copyBack(w, pp);
-        if (SUCCEEDED(hr) && out && *out)
-            hookVtable(*out, kReset, reinterpret_cast<void*>(&resetHook), reinterpret_cast<void**>(&g_reset));
     } else {
         hr = g_createDevice(d3d, adapter, type, focus, flags, pp, out);
     }
-    if (SUCCEEDED(hr) && out && *out && g_overlay) overlayAttach(*out);
+    if (SUCCEEDED(hr) && out && *out) {
+        hookVtable(*out, kReset, reinterpret_cast<void*>(&resetHook), reinterpret_cast<void**>(&g_reset));
+        FILE* f = overlayAttach(*out) && !g_log.empty() ? _wfopen(g_log.c_str(), L"a") : nullptr;
+        if (f) {
+            fputs("  ReShade: found, the HUD and the menus are kept out of its depth effects\n", f);
+            fclose(f);
+        }
+    }
     return hr;
 }
 
@@ -203,9 +212,8 @@ const char* windowModeName(WindowMode m) {
     }
 }
 
-bool installDisplay(void* gameModule, WindowMode mode, int width, int height, bool overlay) {
-    if (mode == WindowMode::Fullscreen && !overlay) return true;
-    g_overlay = overlay;
+bool installDisplay(void* gameModule, WindowMode mode, int width, int height, const std::wstring& logPath) {
+    g_log = logPath;
     auto game = static_cast<HMODULE>(gameModule);
     if (mode == WindowMode::Fullscreen) {
         void* d3d = patchImport(game, "d3d9.dll", "Direct3DCreate9", reinterpret_cast<void*>(&create9Hook));

@@ -176,3 +176,57 @@ def upscale(orig, scale):
     out = _bleed(orig.convert('RGB').resize(size, LANCZOS).filter(crisp), alpha).convert('RGBA')
     out.putalpha(alpha)
     return out
+
+
+PALE_BARK = (206, 201, 190)  # the trunk of a gum tree in CMR04's Australia
+
+
+def _shifted(mask, dx, dy):
+    out = Image.new('L', mask.size, 0)
+    out.paste(mask, (dx, dy))
+    return out
+
+
+def _open_line(mask, rx, ry):
+    """Keeps the parts of a mask at least 2r+1 texels long along x (rx) or y (ry)."""
+    steps = [(d, 0) for d in range(-rx, rx + 1)] if rx else [(0, d) for d in range(-ry, ry + 1)]
+    core = mask
+    for dx, dy in steps:
+        core = ImageChops.darker(core, _shifted(mask, dx, dy))
+    grown = core
+    for dx, dy in steps:
+        grown = ImageChops.lighter(grown, _shifted(core, dx, dy))
+    return grown
+
+
+def whiten(image, scale, along='v'):
+    """Nearly black wood (the burnt trees of the 2004 game) made pale like the gum trees around
+    it. The grain and the light and shade of the trunk stay; leaves and embers are left alone.
+    along: which way the trunks run in the picture, 'v' or 'h' (a far tree drawn on its side)."""
+    rgb, alpha = image.convert('RGB'), image.getchannel('A')
+    r, g, b = rgb.split()
+    green = ImageMath.lambda_eval(lambda a: a['convert']((a['g'] * 100 > a['max'](a['r'], a['b']) * 108) * 255, 'L'), r=r, g=g, b=b)
+    wood = ImageMath.lambda_eval(
+        lambda a: a['convert'](((a['r'] + a['g'] + a['b'] < 165) & (a['gr'] == 0) & (a['al'] > 127)
+                                & ((a['max'](a['r'], a['b']) - a['min'](a['g'], a['b'])) * 100 < a['max'](a['r'], a['b']) * 40 + 1200)) * 255, 'L'),
+        r=r, g=g, b=b, gr=green, al=alpha)  # charcoal is grey; earth and dead leaves are brown
+    brown = ImageMath.lambda_eval(lambda a: a['convert'](((a['r'] - a['b']) * 100 > a['r'] * 30 + 800) * 255, 'L'), r=r, b=b)
+    # charcoal has light flecks: close them, so the trunk is one piece
+    k = 2 * (scale // 2) + 1
+    wood = wood.filter(ImageFilter.MaxFilter(k)).filter(ImageFilter.MinFilter(k)).filter(ImageFilter.MedianFilter(k))
+    # a trunk is long; dark gaps between the leaves and dark ground are not, along the trunks
+    reach = 3 * scale
+    wood = _open_line(wood, reach, 0) if along == 'h' else _open_line(wood, 0, reach)
+    wood = ImageChops.multiply(wood, ImageChops.invert(ImageChops.lighter(green, brown)))
+    wood = ImageChops.multiply(wood, alpha.point(lambda v: 255 if v > 127 else 0))
+    lum = rgb.convert('L')
+    grain = ImageChops.subtract(lum, lum.filter(ImageFilter.GaussianBlur(scale * 1.5 + 0.5)), 1, 128)
+    # the light on the trunk: how much lighter or darker the wood is here than on average
+    mean = ImageStat.Stat(lum, wood).mean[0] if wood.getextrema()[1] else 1
+    shade = lum.filter(ImageFilter.GaussianBlur(scale * 4 + 1))
+    pale = [ImageMath.lambda_eval(lambda a, c=c: a['convert'](
+        a['min'](a['max'](c * a['min'](a['max'](0.72 + 0.28 * a['float'](a['s']) / max(mean, 1.0), 0.72), 1.12)
+                          + (a['float'](a['gr']) - 128) * 0.9, 0), 255), 'L'), s=shade, gr=grain) for c in PALE_BARK]
+    out = Image.composite(Image.merge('RGB', pale), rgb, wood.filter(ImageFilter.GaussianBlur(max(0.6, scale * 0.35)))).convert('RGBA')
+    out.putalpha(alpha)
+    return out

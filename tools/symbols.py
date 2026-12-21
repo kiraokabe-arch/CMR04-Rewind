@@ -45,6 +45,9 @@ SYMBOLS = [
     S('fn_text_draw', 'Code', 0x50af70),                    # draws a string (pen in 640-wide units)
     S('fn_text_width', 'Code', 0x50ab50),                   # width of a string
     S('fn_glyph_add', 'Code', 0x50adb0),                    # queues one character quad
+    S('fn_tex_width', 'Code', 0x523650),                    # width of a texture, in texels
+    S('fn_tex_height', 'Code', 0x523660),                   # height of a texture, in texels
+    S('site_dds_reader', 'Code', 0x5152b2),                 # push 'DDS '; push <reader>: registers the DDS reader
 
     # ---- draw distances ----
     S('fn_grass', 'Code', 0x4b3b40),                        # grass placement and drawing
@@ -79,6 +82,8 @@ SYMBOLS = [
 
     # ---- per-player "finished" state ----
     S('t_states', 'Abs32', 0x5ad678, at=0x4d78e0),          # (update, draw) per state
+    S('g_state_machine', 'Abs32', 0xa41574, at=0x4d78ee),   # +4: per player, byte 0 = current state, 1 = next
+    S('fn_world_draw', 'Code', 0x4758e0),                   # draws the stage: called by every race state's draw
     S('fn_finish_update', 'Code', 0x4d5ee0),
     S('fn_finish_draw', 'Code', 0x4d43a0),
     S('g_fin_phase', 'Abs32', 0xa414d4, at=0x4d5f0f),

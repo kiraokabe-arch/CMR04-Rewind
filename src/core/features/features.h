@@ -23,5 +23,6 @@ bool featureSeparatePedals(Context& ctx);
 bool featureChaseCamera(Context& ctx);
 bool featureHudElements(Context& ctx);
 bool featureGameMemory(Context& ctx);
+bool featureSharpInterface(Context& ctx);
 
 }  // namespace rw

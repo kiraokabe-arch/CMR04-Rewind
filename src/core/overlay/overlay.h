@@ -20,7 +20,8 @@ bool overlayEnabled();  // there is something to draw or a key to wait for
 bool menuEnabled();
 
 // Direct3D device created by the game: everything is drawn at each Present.
-void overlayAttach(IDirect3DDevice9* device);
+// Returns whether ReShade was found: the interface is then kept out of its depth effects.
+bool overlayAttach(IDirect3DDevice9* device);
 
 // Called from the game's keyboard poll (once per frame) with the key states: opens and drives
 // the menu (keyboard and Xbox controllers) and clears the keys the game must not see.

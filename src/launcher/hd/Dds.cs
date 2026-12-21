@@ -228,7 +228,9 @@ namespace Rewind.Hd
         // ---- writing
 
         // Mip chain by box filtering; cut-outs keep their coverage so plants do not thin out far away.
-        static List<Pic> Mips(Pic image)
+        // levels: at most this many (0: down to one texel). plain: no coverage kept for cut-outs
+        // (text and HUD pictures are blended, not cut out).
+        static List<Pic> Mips(Pic image, int most = 0, bool plain = false)
         {
             var levels = new List<Pic> { image };
             bool cutout = false;
@@ -238,10 +240,10 @@ namespace Rewind.Hd
                 int lo, hi;
                 Pic alpha = image.Alpha();
                 alpha.Extrema(out lo, out hi);
-                cutout = lo < 16 && hi > 240;
+                cutout = !plain && lo < 16 && hi > 240;
                 want = alpha.Covered();
             }
-            for (int w = image.W, h = image.H; w > 1 || h > 1;)
+            for (int w = image.W, h = image.H; (w > 1 || h > 1) && (most == 0 || levels.Count < most);)
             {
                 w = Math.Max(1, w / 2);
                 h = Math.Max(1, h / 2);
@@ -263,10 +265,12 @@ namespace Rewind.Hd
         }
 
         // DXT1 for opaque pictures, DXT5 with alpha, in a copy of the original texture's header.
-        public static byte[] Encode(Pic image, byte[] template)
+        // holes: DXT1 all the same, each texel there or not, black where it is not. That is what the
+        // original has in these slots, and the game also uses them on surfaces it draws without holes.
+        public static byte[] Encode(Pic image, byte[] template, bool holes = false, int most = 0, bool plain = false)
         {
-            bool alpha = image.C == 4;
-            List<Pic> levels = Mips(image);
+            bool alpha = image.C == 4 && !holes;
+            List<Pic> levels = Mips(image, most, plain);
             var body = new MemoryStream();
             byte[] px = new byte[64], block = new byte[16];
             foreach (Pic l in levels)
@@ -278,10 +282,10 @@ namespace Rewind.Hd
                         for (int i = 0; i < 16; i++)
                         {
                             int s = (Math.Min(p.H - 1, by + i / 4) * p.W + Math.Min(p.W - 1, bx + i % 4)) * p.C;
-                            px[i * 4] = p.D[s]; px[i * 4 + 1] = p.D[s + 1]; px[i * 4 + 2] = p.D[s + 2]; px[i * 4 + 3] = alpha ? p.D[s + 3] : (byte)255;
+                            px[i * 4] = p.D[s]; px[i * 4 + 1] = p.D[s + 1]; px[i * 4 + 2] = p.D[s + 2]; px[i * 4 + 3] = p.C == 4 ? p.D[s + 3] : (byte)255;
                         }
                         if (alpha) { WriteAlpha(px, block, 0); WriteColour(px, block, 8); body.Write(block, 0, 16); }
-                        else { WriteColour(px, block, 0); body.Write(block, 0, 8); }
+                        else { if (!holes || !WriteHoles(px, block)) WriteColour(px, block, 0); body.Write(block, 0, 8); }
                     }
             }
             byte[] head = Header(template, image.W, image.H, levels.Count, alpha ? "DXT5" : "DXT1");
@@ -306,6 +310,38 @@ namespace Rewind.Hd
             }
             o[at] = (byte)hi; o[at + 1] = (byte)lo;
             for (int i = 0; i < 6; i++) o[at + 2 + i] = (byte)(bits >> (8 * i));
+        }
+
+        // A block with holes: three colours, and a fourth that is not there. -> false if it has none.
+        static bool WriteHoles(byte[] px, byte[] o)
+        {
+            int[] mean = new int[3], p = new int[16];
+            int solid = 0;
+            for (int i = 0; i < 16; i++)
+                if (px[i * 4 + 3] >= 128) { solid++; for (int c = 0; c < 3; c++) mean[c] += px[i * 4 + c]; }
+            if (solid == 16) return false;
+            for (int i = 0; i < 16 && solid > 0; i++)
+                if (px[i * 4 + 3] < 128) for (int c = 0; c < 3; c++) px[i * 4 + c] = (byte)(mean[c] / solid);
+            WriteColour(px, o, 0);  // its two end colours suit three as well as four
+            int c1 = o[0] | o[1] << 8, c0 = o[2] | o[3] << 8;
+            o[0] = (byte)c0; o[1] = (byte)(c0 >> 8); o[2] = (byte)c1; o[3] = (byte)(c1 >> 8);  // the smaller first: "three colours and a hole"
+            Palette(c0, c1, true, p);
+            for (int y = 0; y < 4; y++)
+            {
+                int row = 0;
+                for (int x = 0; x < 4; x++)
+                {
+                    int i = (y * 4 + x) * 4, best = 3, error = int.MaxValue;
+                    for (int k = 0; k < 3 && px[i + 3] >= 128; k++)
+                    {
+                        int dr = px[i] - p[k * 4], dg = px[i + 1] - p[k * 4 + 1], db = px[i + 2] - p[k * 4 + 2], e = dr * dr + dg * dg + db * db;
+                        if (e < error) { error = e; best = k; }
+                    }
+                    row |= best << (2 * x);
+                }
+                o[4 + y] = (byte)row;
+            }
+            return true;
         }
 
         static int Pack565(double r, double g, double b)

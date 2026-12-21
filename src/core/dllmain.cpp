@@ -4,6 +4,7 @@
 #include <windows.h>
 
 #include <cstdio>
+#include <cstring>
 #include <ctime>
 #include <string>
 
@@ -59,6 +60,35 @@ void gameResolution(int& w, int& h) {
 // whole life of the game.
 rw::ProcessMemory* g_mem = nullptr;
 rw::LiveSites g_live;
+
+// True if the code at fn calls target within its first bytes. A push of a code address (the
+// wrappers of FeatureBox push the original callback) is followed one level down.
+bool callsWithin(const rw::Memory& mem, uint32_t fn, uint32_t target, int depth = 1) {
+    uint8_t code[0x100];
+    if (!fn || !mem.readable(fn, sizeof code) || !mem.read(fn, code, sizeof code)) return false;
+    for (size_t i = 0; i + 5 <= sizeof code; ++i) {
+        uint32_t imm;
+        memcpy(&imm, code + i + 1, 4);
+        if (code[i] == 0xe8 && fn + uint32_t(i) + 5 + imm == target) return true;
+        if (code[i] == 0x68 && depth > 0 && imm != fn && callsWithin(mem, imm, target, depth - 1)) return true;
+    }
+    return false;
+}
+
+// The game's states whose draw callback draws a stage: the race, from the start to the results.
+// Every other state is a menu or a loading screen.
+void findRaceStates(const rw::Memory& mem, rw::InputConfig& input) {
+    rw::Symbols syms(mem);
+    uint32_t machine = syms.get("g_state_machine"), states = syms.get("t_states"), world = syms.get("fn_world_draw");
+    if (!machine || !states || !world) return;
+    int found = 0;
+    for (uint32_t i = 0; i < 128 && mem.readable(states + 8 * i, 8); ++i)
+        if (callsWithin(mem, mem.get<uint32_t>(states + 8 * i + 4), world)) {
+            input.raceStates[i / 8] |= uint8_t(1 << (i % 8));
+            ++found;
+        }
+    if (found) input.stateMachine = machine;
+}
 
 // The game is built with Intel's OpenMP runtime of 2003, which starts one worker thread per
 // logical processor and keeps them spinning (Sleep(0) in a loop) between parallel sections.
@@ -150,8 +180,8 @@ void startInGame() {
             rw::setupOverlay(g_mem, &g_live, cfg, iniPath, altF4);
             overlay = rw::overlayEnabled();
         }
-        if (r.compatible && (cfg.window != rw::WindowMode::Fullscreen || overlay)) {
-            bool ok = rw::installDisplay(game, cfg.window, w, h, overlay);
+        if (r.compatible) {
+            bool ok = rw::installDisplay(game, cfg.window, w, h, cfg.log ? dir + L"CMR04Rewind.log" : L"");
             if (cfg.window != rw::WindowMode::Fullscreen)
                 log.line("  %-22s %s (%s)", "Window", ok ? "OK" : "SKIPPED: import not found", rw::windowModeName(cfg.window));
             overlay = overlay && ok;
@@ -169,6 +199,7 @@ void startInGame() {
         rw::Symbols syms(mem);
         input.hudFlag = syms.get("g_draw_osd");
     }
+    if (input.xinput) findRaceStates(mem, input);
     rw::setupInput(input, cfg.log ? dir + L"CMR04Rewind.log" : L"");
 }
 

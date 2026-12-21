@@ -19,6 +19,12 @@ preset bush      canopy aus_bush_02_a_fo_d leaf=20 bark=aus_eucalyptus_01_tr_d
 cutout tufts gc_billboard_d size=0.3
 
 ; ---- this country's own slots (before the shared prefixes)
+; The 2004 game has a stretch of burnt forest (stages 1, 3, 4, 6): black trunks under green
+; crowns, which look wrong. Their wood is made pale like the gum trees around them; without these
+; three lines they stay as in the original. whiten=h: a far tree drawn on its side.
+TRE_BUR*    @tree whiten=v
+TRE_BU?B    @tree whiten=h
+TRE_TB4*    @tree whiten=v
 BSH_BB*     upscale scale=2      ; tussocks: blades of grass (and strips of bark) on one sheet
 
 include common.inc

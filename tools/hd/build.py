@@ -185,14 +185,18 @@ def _mips(image):
     return levels
 
 
-def encode_dds(image, template):
-    """DXT1 for opaque images, DXT5 with alpha, in a copy of the original texture's header."""
-    fourcc = 'DXT5' if image.mode == 'RGBA' else 'DXT1'
+def encode_dds(image, template, holes=False):
+    """DXT1 for opaque images, DXT5 with alpha, in a copy of the original texture's header.
+    holes: DXT1 all the same, each texel there or not, black where it is not. That is what the
+    original has in these slots, and the game also uses them on surfaces it draws without holes."""
+    fourcc = 'DXT5' if image.mode == 'RGBA' and not holes else 'DXT1'
     levels, body = _mips(image), bytearray()
     for level in levels:
         w, h = level.size
         if w < 4 or h < 4:  # block formats store at least one 4x4 block
             level = level.resize((max(w, 4), max(h, 4)), Image.NEAREST)
+        if holes:
+            level.putalpha(level.getchannel('A').point(lambda v: 255 if v >= 128 else 0))
         buf = io.BytesIO()
         level.save(buf, 'DDS', pixel_format=fourcc)
         body += buf.getvalue()[128:]
@@ -310,6 +314,7 @@ class Builder:
     def convert(self, slot, blob):
         """-> (new DDS or None to keep the original, recipe name, new image or None)"""
         recipe, args, opts, line = self.map.rule(slot)
+        whiten = opts.get('whiten')  # kept when the recipe is changed below
         if self.only and not any(fnmatch.fnmatchcase(slot.upper(), o) for o in self.only.split(',')):
             recipe = 'keep'
         key = (slot, hashlib.sha1(blob).hexdigest())
@@ -318,8 +323,14 @@ class Builder:
         result = (None, 'keep', None)
         if recipe != 'keep':
             orig = decode_dds(blob)
-            has_alpha = dds_info(blob)[3] != 'DXT1'
-            if recipe in ('blend', 'canopy') and has_alpha and _is_cutout(orig):
+            has_alpha, holes = dds_info(blob)[3] != 'DXT1', False
+            if not has_alpha and orig.convert('RGBA').getchannel('A').getextrema()[0] < 128:
+                # a DXT1 texture can have holes as well: railings, people, the stays of a lamp
+                orig, holes = orig.convert('RGBA'), True
+                if orig.getchannel('A').getextrema()[1] < 128:  # nothing but a hole: a wall nobody is to see
+                    self.done[key] = result
+                    return result
+            if recipe in ('blend', 'canopy') and (has_alpha or holes and recipe == 'blend') and _is_cutout(orig):
                 if self.map.cutout and opts.get('stalks', '1') != '0' and _is_stalks(orig):
                     recipe, args, opts, line = self.map.cutout  # a card of stalks, whatever its name says
                 elif recipe == 'blend' or _is_lines(orig):
@@ -342,6 +353,10 @@ class Builder:
                 colour = self.source(args[0], line)
                 normal = args[0][:-2] + '_n' if args[0].endswith('_d') else ''
                 normal = self.source(normal, line) if normal and (self.location.has(normal + '.tga')) else None
+            if holes and recipe in ('blend', 'upscale'):  # black, under the holes, would darken their edges
+                solid = orig.getchannel('A')
+                orig = recipes._bleed(orig.convert('RGB'), solid, 2).convert('RGBA')
+                orig.putalpha(solid)
             if recipe == 'blend':
                 new = recipes.blend(orig.convert('RGB'), scale, colour, normal, float(opts.get('repeat', 1)),
                                     float(opts.get('crossover', 0.4)), float(opts.get('strength', 1)),
@@ -349,6 +364,9 @@ class Builder:
                 if has_alpha:  # the slot's own alpha (gloss or cut-out) is kept
                     new = new.convert('RGBA')
                     new.putalpha(_gloss(orig.convert('RGBA').getchannel('A'), new.size))
+                elif holes:
+                    new = new.convert('RGBA')
+                    new.putalpha(orig.getchannel('A').resize(new.size, Image.LANCZOS))
             elif recipe in ('canopy', 'tufts'):
                 cuts = self.sprites(args[0], line)
                 picked = [cuts[int(i)] for i in opts['sprites'].split(',')] if 'sprites' in opts else cuts[:6]
@@ -368,14 +386,16 @@ class Builder:
                 new = recipes.impostor(orig.convert('RGBA'), scale, self.source(args[0], line), lit, int(opts.get('view', 0)),
                                        opts.get('rot', ''), float(opts.get('match', 0.6)))
             else:
-                new = recipes.upscale(orig.convert('RGBA') if has_alpha else orig.convert('RGB'), scale)
+                new = recipes.upscale(orig.convert('RGBA') if has_alpha or holes else orig.convert('RGB'), scale)
             if new is not None and recipe in ('canopy', 'tufts', 'impostor') and \
                     _coverage(new.getchannel('A')) < 0.4 * _coverage(orig.convert('RGBA').getchannel('A')):
                 # the plant recipe lost most of the picture (not a plant after all): enlarge it instead
                 recipe, scale = 'upscale', 2
                 new = recipes.upscale(orig.convert('RGBA'), scale)
+            if new is not None and whiten in ('v', 'h'):
+                new = recipes.whiten(new, max(1, new.size[0] // orig.size[0]), whiten)
             if new is not None:
-                result = (encode_dds(new, blob), recipe, new)
+                result = (encode_dds(new, blob, holes and recipe in ('blend', 'upscale')), recipe, new)
                 if self.thumbs is not None and recipe != 'upscale':
                     self.thumbs[slot] = (recipe, _flat(new, 92))
         self.done[key] = result

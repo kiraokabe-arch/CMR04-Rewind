@@ -36,6 +36,48 @@ namespace Rewind
             return null;
         }
 
+        // The game in or around the folder someone pointed at: above it, or up to two folders below.
+        public static string Near(string dir)
+        {
+            for (var d = new DirectoryInfo(dir); d != null; d = d.Parent)
+                if (HasGame(d.FullName)) return d.FullName;
+            return Below(dir, 2, DateTime.MaxValue);
+        }
+
+        // For a game that its installer has not recorded: the folders of the fixed disks, the
+        // shallow ones first.
+        public static string FindOnDisks(TimeSpan atMost)
+        {
+            DateTime until = DateTime.UtcNow + atMost;
+            List<string> roots = DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady).Select(d => d.RootDirectory.FullName).ToList();
+            for (int depth = 1; depth <= 4; depth++)
+                foreach (string root in roots)
+                {
+                    string found = Below(root, depth, until);
+                    if (found != null) return found;
+                }
+            return null;
+        }
+
+        static string Below(string dir, int depth, DateTime until)
+        {
+            if (HasGame(dir)) return dir;
+            if (depth == 0 || DateTime.UtcNow > until) return null;
+            string[] inside;
+            try { inside = Directory.GetDirectories(dir); }
+            catch (UnauthorizedAccessException) { return null; }
+            catch (IOException) { return null; }
+            string[] skip = { "windows", "windows.old", "programdata", "appdata", "node_modules" };
+            foreach (string d in inside)
+            {
+                string name = Path.GetFileName(d).ToLowerInvariant();
+                if (skip.Contains(name) || name.StartsWith("$") || name.StartsWith(".")) continue;
+                string found = Below(d, depth - 1, until);
+                if (found != null) return found;
+            }
+            return null;
+        }
+
         // Resolution saved by the game (the virtualised copy wins, as for the game itself).
         public static void GameResolution(out int w, out int h)
         {

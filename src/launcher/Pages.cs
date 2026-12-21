@@ -70,7 +70,7 @@ namespace Rewind
                     dxvk == Dxvk.State.Installed ? Ui.Button(T.L("Gestisci", "Manage"), () => Select("downloads")) : Ui.Button(T.L("Scarica e installa", "Download and install"), () => { Select("downloads"); Run(InstallDxvk); })));
             ((Tile_)((Grid)setup).Children[1]).Action.IsEnabled = ((Tile_)((Grid)setup).Children[2]).Action.IsEnabled = dir != null;
 
-            StackPanel column = Column(Ui.Space(Section(T.L("Preparazione", "Setup")), 1, 8, 0, 8), setup, Section(T.L("Preset", "Presets")), Presets(), Section(T.L("Profili", "Profiles")), Profiles());
+            StackPanel column = Column(Ui.Space(Ui.Sides(Ui.Space(Section(T.L("Preparazione", "Setup")), 1, 0), Ui.Link(T.L("Configurazione guidata", "Guided setup"), () => OpenSetup())), 0, 4, 0, 4), setup, Section(T.L("Preset", "Presets")), Presets(), Section(T.L("Profili", "Profiles")), Profiles());
             column.Margin = new Thickness(32, 0, 32, 32);
             return Ui.Stack(hero, column);
         }
@@ -489,6 +489,7 @@ namespace Rewind
                 Ui.Toggle(T.L("Avvisa delle nuove versioni", "Tell me about new versions"), T.L("Controlla su GitHub all'apertura. Si scarica e si installa solo quando lo dici tu", "Looks on GitHub when it opens. Downloads and installs only when you say so"), Prefs.CheckUpdates(), Prefs.SaveCheckUpdates),
                 new Ui.Row(T.L("Aggiornamenti", "Updates"), T.L("Hai la versione ", "You have version ") + Updates.Current, Ui.Button(T.L("Controlla ora", "Check now"), () => Run(CheckNow))),
                 new Ui.Row(T.L("Cartella del gioco", "Game folder"), dir ?? state[0], folder),
+                new Ui.Row(T.L("Configurazione guidata", "Guided setup"), T.L("Le domande del primo avvio, da capo", "The questions of the first start, again"), Ui.Button(T.L("Apri", "Open"), () => OpenSetup())),
                 new Ui.Row(T.L("Rimuovi Rewind", "Remove Rewind"), T.L("Il gioco torna originale", "The game goes back to original"), remove),
                 Section(T.L("Diagnostica", "Diagnostics")),
                 Ui.Disclosure(T.L("Controllo di compatibilità", "Compatibility check"), state[dir == null ? 0 : features < 0 ? 1 : partial ? 2 : 3], () => new TextBox { Style = Ui.Style("LogBox"), Text = report }),

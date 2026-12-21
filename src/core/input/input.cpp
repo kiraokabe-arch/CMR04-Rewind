@@ -34,6 +34,20 @@ InputConfig g_cfg;
 bool g_ready = false;
 std::wstring g_logPath;
 
+// True while the first player's state draws a stage (see findRaceStates). Unknown: true, so
+// nothing changes from before.
+bool inRace() {
+    if (!g_cfg.stateMachine) return true;
+    __try {
+        const uint8_t* player = *reinterpret_cast<uint8_t* const*>(g_cfg.stateMachine + 4);
+        if (!player) return true;
+        uint8_t s = player[0];
+        return (g_cfg.raceStates[s / 8] >> (s % 8)) & 1;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return true;
+    }
+}
+
 void logLine(const char* fmt, ...) {
     if (g_logPath.empty()) return;
     FILE* f = _wfopen(g_logPath.c_str(), L"a");
@@ -161,6 +175,7 @@ const Obj kObjs[] = {
 constexpr int kObjCount = int(sizeof kObjs / sizeof kObjs[0]);
 constexpr int kAxes = 6, kButtons = 10, kPovs = 1;
 constexpr double kGameDeadzone = 8000.0 / 32767.0 + 2.0 / 255.0;
+constexpr double kMenuThreshold = 0.5;  // stick travel (after our deadzone) that moves a menu selection
 constexpr double kPedalDeadzone = 65.0 / 255.0;
 const WORD kButtonBits[kButtons] = {XINPUT_GAMEPAD_A, XINPUT_GAMEPAD_B, XINPUT_GAMEPAD_X, XINPUT_GAMEPAD_Y,
                                     XINPUT_GAMEPAD_LEFT_SHOULDER, XINPUT_GAMEPAD_RIGHT_SHOULDER, XINPUT_GAMEPAD_BACK,
@@ -469,6 +484,13 @@ public:
         // towards the maximum, right towards the minimum. For a gamepad the game reads the
         // accelerator on the lower half of its axis and the brake on the upper half.
         if (g_cfg.triggersFromCentre) rt = -rt;
+        // In the menus the full travel is not needed and a light touch must not move the
+        // selection: a stick counts from half its travel, and the game's own deadzone stays.
+        const bool menu = !inRace();
+        if (menu) {
+            for (double* v : {&lx, &ly, &rx, &ry})
+                if (std::fabs(*v) < kMenuThreshold) *v = 0;
+        }
         const double axisValue[kAxes] = {lx, -ly, lt, rx, -ry, rt};
         const bool isTrigger[kAxes] = {false, false, true, false, false, true};
         // Past the game's deadzone only along the main direction of each stick: the small
@@ -481,7 +503,7 @@ public:
             const Obj& o = kObjs[i];
             if (o.kind == kAxis) {
                 if (DWORD(ofs) + 4 > size) continue;
-                *reinterpret_cast<LONG*>(out + ofs) = scale(axes_[o.inst], axisValue[o.inst], isTrigger[o.inst], skipDz[o.inst]);
+                *reinterpret_cast<LONG*>(out + ofs) = scale(axes_[o.inst], axisValue[o.inst], isTrigger[o.inst], skipDz[o.inst] && !menu);
             } else if (o.kind == kButton) {
                 if (DWORD(ofs) >= size) continue;
                 out[ofs] = ok && (gp.wButtons & kButtonBits[o.inst]) ? 0x80 : 0;
@@ -1186,6 +1208,15 @@ void setupInput(const InputConfig& cfg, const std::wstring& logPath) {
     g_cfg = cfg;
     g_logPath = logPath;
     g_ready = cfg.xinput || (cfg.hudKey && cfg.hudFlag) || cfg.keyboardHooks;  // XInput is loaded later: no LoadLibrary under the loader lock
+    if (cfg.xinput) {
+        int n = 0;
+        for (uint8_t b : cfg.raceStates)
+            for (; b; b &= b - 1) ++n;
+        if (cfg.stateMachine)
+            logLine("menus need half the stick travel (%d race states found)", n);
+        else
+            logLine("race states not found: menus read the sticks as in a race");
+    }
 }
 
 void wrapDirectInput(REFIID iid, void** object) {

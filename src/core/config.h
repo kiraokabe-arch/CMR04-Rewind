@@ -30,6 +30,10 @@ struct InputConfig {
     bool startPauses = true;    // [Controller] StartPauses: Start also acts as the Esc key
     int hudKey = 0x41;          // [HUD] HideKey: DirectInput code of the key that hides the HUD (F7), 0 = none
     uintptr_t hudFlag = 0;      // set at run time: the game's HUD switch
+    // set at run time: the game's state machine and the states that draw a stage (a race); in
+    // the other states (menus) the sticks need a firm push
+    uintptr_t stateMachine = 0;
+    uint8_t raceStates[32] = {};
     bool keyboardHooks = false; // set at run time: the in-game menu, the performance monitor or Alt+F4 read the keyboard
 };
 

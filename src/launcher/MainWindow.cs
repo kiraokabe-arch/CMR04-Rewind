@@ -73,11 +73,21 @@ namespace Rewind
             saveTimer.Tick += (o, e) => Flush();
             toastTimer.Tick += (o, e) => HideToast();
 
+            // the guided setup opens by itself only to who has never used Rewind, or left it half way
+            bool? done = Prefs.SetupDone();
+            bool known = folder != null || Prefs.LastFolder() != null;
             SetFolder(folder ?? Prefs.LastFolder() ?? GameFolder.FromRegistry());
+            firstTime = Program.CaptureDir == null && (done == false || done == null && !known && !installed);
             if (restore != null && dir != null) Restore(restore);
             Build();
 
-            Loaded += (o, e) => Run(StartUpdates);
+            Loaded += (o, e) =>
+            {
+                noDxvk = SetupAgain == "plain";
+                if (SetupAgain != null) OpenSetup(Question.Install);
+                else if (firstTime) OpenSetup();
+                Run(StartUpdates);
+            };
             Activated += (o, e) => LookAgain();
         }
 
@@ -148,6 +158,8 @@ namespace Rewind
             FitMaximized();
             ShowStatus();
             Select(page);
+            setupLayer = null;
+            if (guided) ShowSetup();
         }
 
         T Put<T>(T e, int column, int row, int rows = 1) where T : UIElement
@@ -404,11 +416,17 @@ namespace Rewind
         {
             try { await action(); }
             catch (Win32Exception e) when (e.NativeErrorCode == 1223) { }  // the user said no to Windows
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is Win32Exception || e is InvalidOperationException || e is InvalidDataException || e is BadImageFormatException || e is System.Net.WebException)
+            catch (Exception e) when (Expected(e))
             {
                 Look();
                 await Tell(T.L("Non è andata a buon fine", "That did not work"), e.Message);
             }
+        }
+
+        // What the disk, Windows or the network may refuse; anything else is a mistake of this program.
+        static bool Expected(Exception e)
+        {
+            return e is IOException || e is UnauthorizedAccessException || e is Win32Exception || e is InvalidOperationException || e is InvalidDataException || e is BadImageFormatException || e is System.Net.WebException;
         }
 
         static void Open(string address) { try { Process.Start(new ProcessStartInfo(address) { UseShellExecute = true }); } catch (Win32Exception) { } }
@@ -485,7 +503,7 @@ namespace Rewind
         {
             string d = Native.PickFolder(this, T.L("Scegli la cartella che contiene cmr4.exe", "Choose the folder that contains cmr4.exe"), dir ?? picked);
             if (d == null) return;
-            SetFolder(d);
+            SetFolder(GameFolder.Near(d) ?? d);
             Rebuild();
         }
 
@@ -611,6 +629,12 @@ namespace Rewind
             saveTimer.Stop();
             if (installed) s = s.MergedInto(IniPath, saved, Aspect());
             GameFolder.Install(dir, s, foreign);
+            // sharp text and HUD from the game's own pictures: made once, in a few seconds
+            string game = dir;
+            int sharp = Hd.SharpInterface.ScaleFor(s.Height > 0 ? s.Height : deskH);
+            if (!Hd.SharpInterface.Made(game, sharp)) Toast(T.L("Preparo testo e HUD nitidi: solo la prima volta, qualche secondo", "Making the text and the HUD sharp: the first time only, a few seconds"));
+            try { await Task.Run(() => Hd.SharpInterface.Make(game, sharp)); }
+            catch (Exception e) when (Expected(e)) { }  // the game works without them
             File.Delete(Prefs.PendingPath);
             WriteDxvkConf();
             Remember();

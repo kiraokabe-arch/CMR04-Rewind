@@ -23,13 +23,14 @@ namespace Rewind
         // CMR04Rewind.exe [--folder "C:\Games\CMR04"]
         // CMR04Rewind.exe --hd spa|uk|...|all --dr2 "C:\Games\DiRT Rally 2.0" [--folder ...] [--hd-stage spa11] [--hd-out DIR]
         //   builds the HD textures without the window; what it did is in <out>\build.log
+        // CMR04Rewind.exe --folder GAME [--size WxH] --interface OUT   development: the sharp fonts and HUD pictures into OUT
         // CMR04Rewind.exe --capture DIR [--lang it|en] [--size 1160x800] [--folder ...]   development: a picture of every page
         [STAThread]
         static int Main(string[] args)
         {
             if (args.Length > 0 && args[0] == Vulkan.ProbeArgument) return Vulkan.Probe();
             Prefs.LoadLanguage();
-            string size = null, folder = null, hd = null, dr2 = null, hdOut = null, hdStage = null, restore = null, updated = null;
+            string size = null, folder = null, hd = null, dr2 = null, hdOut = null, hdStage = null, restore = null, updated = null, setup = null;
             bool update = false;
             for (int i = 0; i + 1 < args.Length; i++)
             {
@@ -44,12 +45,14 @@ namespace Rewind
                 if (args[i] == "--restore") restore = args[i + 1];
                 if (args[i] == "--updated") updated = args[i + 1];
                 if (args[i] == "--update") update = true;
+                if (args[i] == "--setup") setup = args[i + 1];
+                if (args[i] == "--interface") { Hd.SharpInterface.Make(folder ?? Prefs.LastFolder(), Hd.SharpInterface.ScaleFor(size == null ? 0 : int.Parse(size.Split('x')[1])), args[i + 1]); return 0; }
             }
             if (hd != null) return BuildHd(hd, dr2, folder, hdOut, hdStage);
 
             var app = new Application();
             app.Resources = Ui.LoadTheme();
-            var window = new MainWindow(folder, restore) { UpdatedFrom = updated, UpdateNow = update };
+            var window = new MainWindow(folder, restore) { UpdatedFrom = updated, UpdateNow = update, SetupAgain = setup };
             Updates.CleanUp();
             if (CaptureDir != null)
             {
@@ -58,7 +61,15 @@ namespace Rewind
                 window.Left = -20000;
                 if (size != null) { window.Width = int.Parse(size.Split('x')[0]); window.Height = int.Parse(size.Split('x')[1]); }
                 window.ShowActivated = window.ShowInTaskbar = false;
-                window.ContentRendered += (o, e) => { window.Capture(CaptureDir); app.Shutdown(); };
+                // once: the window says it again each time its content is built anew, which the pictures of the setup do
+                bool begun = false;
+                window.ContentRendered += (o, e) =>
+                {
+                    if (begun) return;
+                    begun = true;
+                    window.Capture(CaptureDir);
+                    app.Shutdown();
+                };
             }
             return app.Run(window);
         }
@@ -75,6 +86,7 @@ namespace Rewind
                 w.Picture(folder, i + "-" + MainWindow.PageKeys[i]);
             }
             w.Select("home");
+            w.CaptureSetup(name => w.Picture(folder, "setup-" + name));
             w.ShowSamples(() => w.Picture(folder, "toast"), () => w.Picture(folder, "dialog"));
         }
 

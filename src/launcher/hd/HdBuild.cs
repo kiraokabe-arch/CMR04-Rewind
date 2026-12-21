@@ -287,11 +287,16 @@ namespace Rewind.Hd
         {
             HdRule rule = map.Find(slot);
             recipe = rule.Recipe;
+            string whiten = rule.Opt("whiten", "");  // kept when the recipe is changed below
             if (recipe == "keep") return null;
             int w, h, mips;
             bool hasAlpha = Dds.Info(blob, out w, out h, out mips) != "DXT1";
             Pic orig = Dds.Decode(blob), alpha0 = orig.Alpha();
-            if ((recipe == "blend" || recipe == "canopy") && hasAlpha && IsCutout(alpha0))
+            int least, most;
+            alpha0.Extrema(out least, out most);
+            bool holes = !hasAlpha && least < 128;  // a DXT1 texture can have holes as well: railings, people, the stays of a lamp
+            if (holes && most < 128) { recipe = "keep"; return null; }  // nothing but a hole: a wall nobody is to see
+            if ((recipe == "blend" || recipe == "canopy") && (hasAlpha || holes && recipe == "blend") && IsCutout(alpha0))
             {
                 if (map.Cutout != null && rule.Opt("stalks", "1") != "0" && IsStalks(alpha0)) rule = map.Cutout;  // a card of stalks, whatever its name says
                 else if (recipe == "blend" || IsLines(alpha0)) rule = new HdRule { Recipe = "upscale", Opts = { { "scale", "2" } } };  // an object cut out of a surface, or twigs
@@ -300,6 +305,8 @@ namespace Rewind.Hd
             int scale = (int)rule.Number("scale", map.Scale), line = rule.Line;
             int seed = 0;
             using (var sha = SHA1.Create()) { byte[] d = sha.ComputeHash(Encoding.UTF8.GetBytes(slot)); seed = d[0] << 16 | d[1] << 8 | d[2]; }
+            holes &= recipe == "blend" || recipe == "upscale";
+            if (holes) orig = Recipes.Bleed(orig.Rgb(), alpha0, 2).WithAlpha(alpha0);  // black, under the holes, would darken their edges
             Pic made;
             lock (orig.W * orig.H * scale * scale >= 2048 * 2048 ? large : new object())  // the largest one at a time: they take hundreds of MB each
             {
@@ -324,20 +331,22 @@ namespace Rewind.Hd
                     made = Recipes.Blend(orig.Rgb(), scale, colour, normal, rule.Number("repeat", 1), rule.Number("crossover", 0.4), rule.Number("strength", 1),
                                          rule.Number("relief", 0.5), rule.Number("reach", 0), rule.Opt("clean", "0") == "1");
                     if (hasAlpha) made = made.WithAlpha(Recipes.Gloss(alpha0, made.W, made.H));  // the slot's own alpha (gloss or cut-out) is kept
+                    else if (holes) made = made.WithAlpha(alpha0.Resize(made.W, made.H, Filter.Lanczos));
                 }
                 else if (recipe == "tufts")
                     made = Recipes.Tufts(orig, scale, Picked(rule), rule.Number("size", 0.25), rule.Number("density", 1), rule.Number("match", 1), seed);
                 else if (recipe == "canopy")
                     made = Recipes.Canopy(orig, scale, Picked(rule), rule.Number("leaf", 12) * scale, rule.Opts.ContainsKey("bark") ? Cells(Key(rule.Opts["bark"], line)) : null,
                                           rule.Number("density", 1), rule.Opt("wood", "1") == "1", rule.Number("crossover", 1), seed, rule.Opt("pale", "1") == "1");
-                else if (recipe == "upscale") made = Recipes.Upscale(hasAlpha ? orig : orig.Rgb(), scale);
+                else if (recipe == "upscale") made = Recipes.Upscale(hasAlpha || holes ? orig : orig.Rgb(), scale);
                 else throw Bad(line, "recipe " + recipe + " is not available in the launcher");
                 if ((recipe == "canopy" || recipe == "tufts") && made.Alpha().Covered() < 0.4 * alpha0.Covered())
                 {   // the plant recipe lost most of the picture (not a plant after all): enlarge it instead
                     recipe = "upscale";
                     made = Recipes.Upscale(orig, 2);
                 }
-                return Dds.Encode(made, blob);
+                if (whiten == "v" || whiten == "h") made = Recipes.Whiten(made, Math.Max(1, made.W / orig.W), whiten == "h");
+                return Dds.Encode(made, blob, holes);
             }
         }
 

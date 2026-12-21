@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.3.0 (2026-12-21)
+
+- Sharp text and HUD: the first time it installs Rewind, the launcher redraws the game's fonts with
+  smooth outlines at the size of the screen (up to four times), with the same shapes, spacing and
+  weight, and enlarges the HUD pictures (speedometer and its words, needle, time and split boxes,
+  progress arrows, pace note lines, the big numbers). The game draws them at full detail, in the same
+  place and at the same size. It needs nothing but the game and takes a few seconds, once.
+
+  ![Menu text, 2004 and Rewind 0.3.0](docs/images/menu-text.png)
+  ![HUD, 2004 and Rewind 0.3.0](docs/images/hud-text.png)
+
+- Controller: in the menus a light touch of a stick no longer moves the selection; it takes half the
+  stick travel. In the race the sticks work as before.
+- With ReShade, the HUD, the menus and Rewind's own monitor are no longer blurred by depth effects
+  (depth of field, haze) where the sky is behind them. The preset is not touched.
+- Guided setup at the first start: one question at a time (game folder, screen, look, controller,
+  extras), every answer already chosen, so pressing Next all the way gives a game that is ready. It
+  can be opened again from Home and Info.
+
+  ![Two steps of the guided setup](docs/images/setup.png)
+
+- HD textures: textures with see-through parts in the DXT1 format (railings, spectators, signs,
+  invisible walls) no longer come out solid black. Countries built with 0.2.0 or earlier get this
+  when they are built again.
+- HD textures, Australia: the burnt trees of the 2004 game (stages 1, 3, 4 and 6) had black trunks
+  under green crowns, which looked like a mistake; their wood is now pale like the gum trees around
+  them. Three lines in `tools/hd/maps/aus.map` bring the original back.
+
 ## 0.2.0 (2026-12-20)
 
 - New launcher interface: dark, with a page for each subject, previews of the field of view, the HUD,

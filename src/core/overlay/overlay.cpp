@@ -22,6 +22,7 @@
 #include "../live.h"
 #include "../quit.h"
 #include "perf.h"
+#include "uidepth.h"
 
 namespace rw {
 
@@ -34,6 +35,7 @@ LiveSites* g_sites = nullptr;
 Config g_cfg;
 std::wstring g_ini;
 bool g_enabled = false, g_menu = false, g_italian = false;  // g_enabled: something to draw; g_menu: the menu can open
+bool g_marks = false;                                       // the interface is marked for ReShade (uidepth.cpp)
 int g_key = 0x42;
 SRWLOCK g_lock = SRWLOCK_INIT;
 
@@ -483,8 +485,9 @@ void draw(IDirect3DDevice9* dev) {
     IDirect3DSurface9 *oldTarget = nullptr, *oldDepth = nullptr;
     dev->GetRenderTarget(0, &oldTarget);
     dev->GetDepthStencilSurface(&oldDepth);
+    IDirect3DSurface9* depth = uiDepthSurface(dev, back);  // null without ReShade
     dev->SetRenderTarget(0, back);
-    dev->SetDepthStencilSurface(nullptr);
+    dev->SetDepthStencilSurface(depth);
     D3DVIEWPORT9 vp = {0, 0, bd.Width, bd.Height, 0.0f, 1.0f};
     dev->SetViewport(&vp);
 
@@ -492,7 +495,9 @@ void draw(IDirect3DDevice9* dev) {
     dev->SetVertexShader(nullptr);
     dev->SetFVF(D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1);
     // premultiplied colours
-    const DWORD rs[][2] = {{D3DRS_ZENABLE, FALSE},          {D3DRS_ZWRITEENABLE, FALSE},    {D3DRS_ALPHATESTENABLE, FALSE},
+    const DWORD mark = depth != nullptr;  // what is drawn here leaves its depth, 0
+    const DWORD rs[][2] = {{D3DRS_ZENABLE, mark},           {D3DRS_ZWRITEENABLE, mark},     {D3DRS_ALPHATESTENABLE, mark},
+                           {D3DRS_ZFUNC, D3DCMP_ALWAYS},    {D3DRS_ALPHAFUNC, D3DCMP_GREATER}, {D3DRS_ALPHAREF, 8},
                            {D3DRS_CULLMODE, D3DCULL_NONE},  {D3DRS_LIGHTING, FALSE},        {D3DRS_FOGENABLE, FALSE},
                            {D3DRS_ALPHABLENDENABLE, TRUE},  {D3DRS_BLENDOP, D3DBLENDOP_ADD}, {D3DRS_SRCBLEND, D3DBLEND_ONE},
                            {D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA}, {D3DRS_SEPARATEALPHABLENDENABLE, FALSE},
@@ -520,6 +525,7 @@ void draw(IDirect3DDevice9* dev) {
     dev->SetSamplerState(0, D3DSAMP_SRGBTEXTURE, FALSE);
 
     if (SUCCEEDED(dev->BeginScene())) {
+        if (g_marks) uiDepthWrite(dev, depth);
         perfDraw(dev, int(bd.Width), int(bd.Height));
         if (g_open) drawMenu(dev, bd);
         dev->EndScene();
@@ -531,13 +537,15 @@ void draw(IDirect3DDevice9* dev) {
     state->Release();
     if (oldTarget) oldTarget->Release();
     if (oldDepth) oldDepth->Release();
+    if (depth) depth->Release();
     back->Release();
 }
 
 HRESULT STDMETHODCALLTYPE presentHook(IDirect3DDevice9* dev, const RECT* src, const RECT* dst, HWND wnd, const RGNDATA* dirty) {
     perfFrame();
     AcquireSRWLockExclusive(&g_lock);
-    if (g_open || perfMode() != kMonitorOff) draw(dev);
+    if (g_open || g_marks || perfMode() != kMonitorOff) draw(dev);
+    uiDepthForget();  // also when nothing could be drawn
     ReleaseSRWLockExclusive(&g_lock);
     return g_present(dev, src, dst, wnd, dirty);
 }
@@ -570,8 +578,11 @@ void setupOverlay(Memory* mem, LiveSites* sites, const Config& cfg, const std::w
 bool overlayEnabled() { return g_enabled; }
 bool menuEnabled() { return g_menu; }
 
-void overlayAttach(IDirect3DDevice9* device) {
-    if (g_enabled && device) hookVtable(device, kPresent, reinterpret_cast<void*>(&presentHook), reinterpret_cast<void**>(&g_present));
+bool overlayAttach(IDirect3DDevice9* device) {
+    if (!device) return false;
+    g_marks = uiDepthAttach(device);
+    if (g_enabled || g_marks) hookVtable(device, kPresent, reinterpret_cast<void*>(&presentHook), reinterpret_cast<void**>(&g_present));
+    return g_marks;
 }
 
 void overlayInput(BYTE* keys) {

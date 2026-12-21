@@ -29,7 +29,7 @@ RunResult run(Memory& mem, const Config& cfg, Log& log, int screenW, int screenH
                                     featureSplitThree,    featureUnlockAll,      featureQuickRaceClass,
                                     featureFinishBox,     featureSkipIntros,
                                     featureSeparatePedals, featureChaseCamera,   featureHudElements,
-                                    featureGameMemory};
+                                    featureGameMemory,    featureSharpInterface};
     for (auto f : features) {
         if (f(ctx))
             ++r.applied;
