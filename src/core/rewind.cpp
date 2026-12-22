@@ -28,7 +28,7 @@ RunResult run(Memory& mem, const Config& cfg, Log& log, int screenW, int screenH
                                     featureObjects,       featureDetail,         featureSplitVertical,
                                     featureSplitThree,    featureUnlockAll,      featureQuickRaceClass,
                                     featureFinishBox,     featureSkipIntros,
-                                    featureSeparatePedals, featureChaseCamera,   featureHudElements,
+                                    featureSeparatePedals, featureTriggerPedals, featureChaseCamera,   featureHudElements,
                                     featureGameMemory,    featureSharpInterface,
                                     featureServerAnswers, featureDisplayModes, featureOwnFolder};
     for (auto f : features) {

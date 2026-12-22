@@ -19,6 +19,10 @@ Tools: `python tools/cmr4re.py dis|xref|imm|str|dump ...` (see the script header
   `ADAPTER_VID/PID`, ... A hardware re-detection can reset the resolution to 640x480.
 - `INSTALL_PATH` is read once, by the call at `0x50283c`. When it is missing the game takes, and records, the default
   `D:\cmr4_pc_data`; with no files there it crashes at `0x524b7a` (texture made from a null pointer).
+- Saved controls (`0x41f1f0(player, device)`): the second byte holds the choices of the controls page, bit 0 steering on
+  buttons, bit 1 pedals on buttons, bit 2 pedals swapped; then one control per action from byte 4 (12/13 accelerator and
+  brake on buttons, 22/23 on axes). `0x4fbf30` sets a new gamepad to pedals on buttons, and `0x4b8d90`, which gives a pressed
+  control to an action, refuses an axis there. A device lists its buttons first, then the hats, then the axes.
 - Display modes: `0x406680(adapter)` lists the modes of the graphics card, at start and for the options menu, and
   keeps only the 4:3 ones (8:3 and 12:3 too with `MULTIMONITOR`), in a table of 127 entries at `0x619fd0`. With none
   left the game stops with "GraphicsSS_SetupRender Adapter has no modes !". The resolution in use need not be listed.

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0-rc2 (2026-12-22)
+
+- Controllers: the triggers can be given to the accelerator and the brake. The game reads the pedals of a
+  new gamepad from buttons, and on its controls page it turned the triggers down (L2 and R2 of the
+  DualSense, LT and RT of the Xbox ones) until another option was changed. Now pressing a trigger there is enough, and
+  a controller never set up starts with the right one as accelerator and the left one as brake.
+- First race between two homes: the PCs linked directly, at 32 ms.
+
 ## 0.4.0-rc1 (2026-12-22)
 
 A release candidate. Races between two PCs went well on one network, with the direct link and through

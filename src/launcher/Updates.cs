@@ -15,7 +15,7 @@ namespace Rewind
     // it downloads and replaces itself only after a click.
     static class Updates
     {
-        public const string Numbers = "0.4.0", Current = Numbers + "-rc1";  // -rcN: a release candidate, tried before the release
+        public const string Numbers = "0.4.0", Current = Numbers + "-rc2";  // -rcN: a release candidate, tried before the release
         const string Repo = "kiraokabe-arch/CMR04-Rewind", FileName = "CMR04Rewind.exe";
         public const string ProjectPage = "https://github.com/" + Repo;
         public const string ReleasePage = ProjectPage + "/releases/latest";

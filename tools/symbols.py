@@ -102,6 +102,11 @@ SYMBOLS = [
     S('fn_ctl_record', 'Code', 0x41f1f0),                   # saved controls of (player, device)
     S('fn_ctl_builder', 'Code', 0x4fb730),                  # saved controls -> per-player action table
 
+    S('site_ctl_assign', 'Code', 0x4b94cb),                 # call: gives the control just pressed to the chosen action
+    S('site_ctl_default', 'Code', 0x4fbfac),                # call: default controls of a device never set up
+    S('g_ctl_device', 'Abs32', 0x6f8e44, at=0x41f214),      # device each player uses
+    S('fn_input_device', 'Code', 0x532e20),                 # device number -> its record
+
     # ---- cameras and HUD ----
     S('t_chase_offsets', 'Abs32', 0x57ffc0, at=0x416290, addend=0x24),  # 12 x (x, height, -distance)
     S('g_draw_osd', 'Abs32', 0x596a2c, at=0x4762f6),         # render switch: HUD, route map, start clock

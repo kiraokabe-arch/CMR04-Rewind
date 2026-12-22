@@ -20,6 +20,7 @@ bool featureQuickRaceClass(Context& ctx);
 bool featureFinishBox(Context& ctx);
 bool featureSkipIntros(Context& ctx);
 bool featureSeparatePedals(Context& ctx);
+bool featureTriggerPedals(Context& ctx);
 bool featureChaseCamera(Context& ctx);
 bool featureHudElements(Context& ctx);
 bool featureGameMemory(Context& ctx);
