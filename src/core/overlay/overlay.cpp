@@ -21,6 +21,7 @@
 #include "../input/input.h"
 #include "../live.h"
 #include "../quit.h"
+#include "lobbyview.h"
 #include "perf.h"
 #include "uidepth.h"
 
@@ -527,6 +528,7 @@ void draw(IDirect3DDevice9* dev) {
     if (SUCCEEDED(dev->BeginScene())) {
         if (g_marks) uiDepthWrite(dev, depth);
         perfDraw(dev, int(bd.Width), int(bd.Height));
+        if (lobbyViewWanted()) lobbyViewDraw(dev, int(bd.Width), int(bd.Height));
         if (g_open) drawMenu(dev, bd);
         dev->EndScene();
     }
@@ -544,7 +546,7 @@ void draw(IDirect3DDevice9* dev) {
 HRESULT STDMETHODCALLTYPE presentHook(IDirect3DDevice9* dev, const RECT* src, const RECT* dst, HWND wnd, const RGNDATA* dirty) {
     perfFrame();
     AcquireSRWLockExclusive(&g_lock);
-    if (g_open || g_marks || perfMode() != kMonitorOff) draw(dev);
+    if (g_open || g_marks || perfMode() != kMonitorOff || lobbyViewWanted()) draw(dev);
     uiDepthForget();  // also when nothing could be drawn
     ReleaseSRWLockExclusive(&g_lock);
     return g_present(dev, src, dst, wnd, dirty);
@@ -571,7 +573,8 @@ void setupOverlay(Memory* mem, LiveSites* sites, const Config& cfg, const std::w
     g_italian = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_ITALIAN;
     if (cfg.overlay && mem && sites) buildMenu(altF4);
     g_menu = !g_items.empty();
-    g_enabled = g_menu || cfg.monitor != kMonitorOff || cfg.monitorKey;
+    g_enabled = g_menu || cfg.monitor != kMonitorOff || cfg.monitorKey || cfg.online.enabled;
+    if (cfg.online.enabled) lobbyViewSetup(g_italian);
     perfSet(cfg.monitor, cfg.monitorPosition, g_italian);
 }
 

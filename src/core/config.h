@@ -37,6 +37,13 @@ struct InputConfig {
     bool keyboardHooks = false; // set at run time: the in-game menu, the performance monitor or Alt+F4 read the keyboard
 };
 
+// Lobbies with a code and the community's list of matches (net/online.h).
+struct OnlineConfig {
+    bool enabled = true;    // [Online] Enabled
+    bool community = true;  // [Online] Community: the game's Internet list shows the matches of cmr04.com
+    std::wstring service = L"https://rewind-lobby.cmr04rewind.workers.dev";  // [Online] Service: address of the lobby service (online/worker.js)
+};
+
 // [Display] Window
 enum class WindowMode { Fullscreen, Borderless, Windowed };
 
@@ -70,6 +77,7 @@ struct Config {
     int monitorPosition = 0;     // [Performance] Position (MonitorPosition)
     uint32_t heapExtra = 0;      // set at run time: bytes the files of Rewind\HD need in the game's memory
     InputConfig input;           // [Controller]
+    OnlineConfig online;         // [Online]
     bool log = true;             // [Debug] Log
 
     static Config load(const std::wstring& iniPath);

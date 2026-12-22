@@ -1,0 +1,23 @@
+# The service behind Rewind's lobbies, for a free Cloudflare account:  npx wrangler deploy
+name = "rewind-lobby"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false
+
+[[durable_objects.bindings]]
+name = "LOBBY"
+class_name = "Lobby"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Lobby"]
+
+# requests of one address in a minute; the service also works without this block
+[[ratelimits]]
+name = "LIMIT"
+namespace_id = "4004"
+
+[ratelimits.simple]
+limit = 60
+period = 60

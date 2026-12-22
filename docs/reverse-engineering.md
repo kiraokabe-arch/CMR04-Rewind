@@ -17,6 +17,11 @@ Tools: `python tools/cmr4re.py dis|xref|imm|str|dump ...` (see the script header
   `HKCU\Software\Classes\VirtualStore\MACHINE\SOFTWARE\WOW6432Node\Codemasters\Colin McRae Rally 04`
   and that copy wins. Values: `INSTALL_PATH`, `WIDTH`, `HEIGHT`, `LANGUAGE`, `SPEC_SELECTION1-3`,
   `ADAPTER_VID/PID`, ... A hardware re-detection can reset the resolution to 640x480.
+- `INSTALL_PATH` is read once, by the call at `0x50283c`. When it is missing the game takes, and records, the default
+  `D:\cmr4_pc_data`; with no files there it crashes at `0x524b7a` (texture made from a null pointer).
+- Display modes: `0x406680(adapter)` lists the modes of the graphics card, at start and for the options menu, and
+  keeps only the 4:3 ones (8:3 and 12:3 too with `MULTIMONITOR`), in a table of 127 entries at `0x619fd0`. With none
+  left the game stops with "GraphicsSS_SetupRender Adapter has no modes !". The resolution in use need not be listed.
 
 ## Camera and field of view
 
@@ -125,6 +130,29 @@ Tools: `python tools/cmr4re.py dis|xref|imm|str|dump ...` (see the script header
 - Secrets: unlocked mask `[0x651cac]` (set by `0x509c10`), enabled mask `[0x651ca8]` (`0x509c40`),
   check `0x509ca0`; indices 0 Group B, 1 all cars, 2 all tracks, 3 expert, 5 tests, 6 mirror.
   Codes are derived from the access number by `0x509d70`.
+
+## Network play
+
+- The game has complete network play for 8 players on GameSpy libraries: QR2 (a match describes
+  itself), server browsing (the lists) and GT2 (reliable UDP), all over WSOCK32, imported by ordinal.
+- `[0xa41e80]` is the kind of match: 0 local network, 1 Internet, 2 fixed server. The host uses one
+  UDP socket for the game and for QR2, port 30000 unless changed (`[0xa41b80]`). A joiner opens two,
+  one to ask and one to play, on ports chosen by Windows.
+- Command line, read at `0x5019f0` and used from `0x5030d8`: `-HOST`, `-HOSTNAME` (23 characters),
+  `-NAME` (15), `-PORT`, `-PASSWORD` (15), `-JOIN address` (15). In names anything but letters,
+  digits, spaces and full stops becomes `_`. With `-JOIN`, `-PORT` is the port that answers questions;
+  the port of the game comes in the answer (`hostport`).
+- The fixed server address is read with `inet_addr` (`0x5510ae`). The field takes the characters of
+  the string at `[0x5a85b8]`, by default `0123456789.`.
+- GameSpy names: `cmr4pc.master.gamespy.com` (UDP 27900, registers a match) and
+  `cmr4pc.ms9.gamespy.com` (TCP 28910, the list). Game name `cmr4pc`.
+- The list and its details use the numbers of an answer without checking them: `numplayers` and
+  `maxplayers` are printed with `%2i/%i` in a small buffer (`0x4cbc7a`), `gametype`, `cartype`,
+  `damage`, `ranking`, `rally` and the digits of `stages` are indices into tables. The answers to the
+  game's own questions carry no names, only values in the order asked, but everything is read through
+  `0x550614` (server, key, default): `src/core/features/answers.cpp` cleans the values there.
+- Lobbies: Rewind gives every remote player an address of 127.77.0.x on this PC and carries the
+  datagrams to the other side itself (`src/core/net`), so the game's network code is untouched.
 
 ## Language files
 

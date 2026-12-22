@@ -140,6 +140,12 @@ Config Config::load(const std::wstring& ini) {
     in.skipGameDeadzone = readBool(ini, L"Controller", L"SkipGameDeadzone", in.skipGameDeadzone);
     in.vibration = int(readFloat(ini, L"Controller", L"Vibration", float(in.vibration), 0.0f, 100.0f) + 0.5f);
     in.startPauses = readBool(ini, L"Controller", L"StartPauses", in.startPauses);
+    c.online.enabled = readBool(ini, L"Online", L"Enabled", c.online.enabled);
+    c.online.community = readBool(ini, L"Online", L"Community", c.online.community);
+    {
+        std::wstring s = readString(ini, L"Online", L"Service");
+        if (!s.empty()) c.online.service = s;
+    }
     c.log = readBool(ini, L"Debug", L"Log", c.log);
     return c;
 }
@@ -163,6 +169,7 @@ Config Config::vanilla() {
     c.altF4 = false;
     c.hdTextures = false;
     c.overlay = false;
+    c.online.enabled = false;
     c.monitorKey = 0;
     return c;
 }

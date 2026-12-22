@@ -16,6 +16,7 @@
 #include "input/input.h"
 #include "live.h"
 #include "log.h"
+#include "net/online.h"
 #include "overlay/overlay.h"
 #include "quit.h"
 #include "regshim.h"
@@ -176,7 +177,14 @@ void startInGame() {
             altF4 = rw::installQuit(game, syms.get("g_quit"), syms.get("g_restart"), cfg.altF4);
             log.line("  %-22s %s", "AltF4", !altF4 ? "SKIPPED: quit flag or import not found" : cfg.altF4 ? "OK" : "off (can be turned on in the game)");
         }
-        if (r.compatible && (cfg.overlay || cfg.monitor || cfg.monitorKey)) {
+        if (r.compatible && cfg.online.enabled) {
+            wchar_t service[256];  // for the tests
+            if (GetEnvironmentVariableW(L"CMR04REWIND_SERVICE", service, 256)) cfg.online.service = service;
+            rw::Symbols syms(mem);
+            cfg.online.enabled = rw::installOnline(game, cfg.online, syms.get("g_net_mode"), syms.get("g_address_letters"), cfg.log ? dir + L"CMR04Rewind.log" : L"");
+            log.line("  %-22s %s", "Online", cfg.online.enabled ? "OK (lobbies with a code)" : "SKIPPED: import or network mode not found");
+        }
+        if (r.compatible && (cfg.overlay || cfg.monitor || cfg.monitorKey || cfg.online.enabled)) {
             rw::setupOverlay(g_mem, &g_live, cfg, iniPath, altF4);
             overlay = rw::overlayEnabled();
         }
@@ -199,7 +207,7 @@ void startInGame() {
         rw::Symbols syms(mem);
         input.hudFlag = syms.get("g_draw_osd");
     }
-    if (input.xinput) findRaceStates(mem, input);
+    if (input.xinput || cfg.online.enabled) findRaceStates(mem, input);
     rw::setupInput(input, cfg.log ? dir + L"CMR04Rewind.log" : L"");
 }
 

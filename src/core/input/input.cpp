@@ -1231,6 +1231,7 @@ void wrapDirectInput(REFIID iid, void** object) {
 }
 
 InputConfig& liveInput() { return g_cfg; }
+bool gameInRace() { return inRace(); }
 
 bool readPad(DWORD slot, WORD& buttons, SHORT& lx, SHORT& ly) {
     if (slot >= XUSER_MAX_COUNT) {

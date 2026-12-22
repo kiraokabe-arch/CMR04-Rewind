@@ -15,7 +15,7 @@ namespace Rewind
     // it downloads and replaces itself only after a click.
     static class Updates
     {
-        public const string Current = "0.3.0";
+        public const string Numbers = "0.4.0", Current = Numbers + "-rc1";  // -rcN: a release candidate, tried before the release
         const string Repo = "kiraokabe-arch/CMR04-Rewind", FileName = "CMR04Rewind.exe";
         public const string ProjectPage = "https://github.com/" + Repo;
         public const string ReleasePage = ProjectPage + "/releases/latest";
@@ -79,11 +79,14 @@ namespace Rewind
             return TestFeed != null ? u.IsLoopback : url.StartsWith(ProjectPage + "/releases/download/", StringComparison.Ordinal);
         }
 
-        // 0.3 and 0.3.0 are the same version
+        // 0.4 and 0.4.0 are the same version, and 0.4.0-rc1 comes before both. GitHub offers no
+        // candidate as the latest release: who tries one gets the release when it is out.
         static Version Number(string v)
         {
+            Match rc = Regex.Match(v, @"-rc(\d+)$");
+            if (rc.Success) v = v.Substring(0, rc.Index);
             int[] n = v.Split('.').Select(int.Parse).Concat(new[] { 0, 0 }).ToArray();
-            return new Version(n[0], n[1], n[2]);
+            return new Version(n[0], n[1], n[2], rc.Success ? int.Parse(rc.Groups[1].Value) : 65535);
         }
 
         public static string ProgramPath { get { return Assembly.GetExecutingAssembly().Location; } }

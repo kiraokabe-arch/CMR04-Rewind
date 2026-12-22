@@ -40,6 +40,10 @@ namespace Rewind
         // [Performance]: off, compact, full; auto, topleft, topright, bottomleft, bottomright
         public string Monitor = "off", MonitorKey = "F9", MonitorPosition = "auto";
 
+        // [Online]: lobbies with a code, the matches of cmr04.com; another lobby service, or none
+        public bool Online = true, Community = true;
+        public string Service = "";
+
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
         public static Settings Recommended(double aspect)
@@ -81,6 +85,7 @@ namespace Rewind
             p.Monitor = own.Monitor; p.MonitorKey = own.MonitorKey; p.MonitorPosition = own.MonitorPosition;
             p.Deadzone = own.Deadzone; p.TriggerDeadzone = own.TriggerDeadzone; p.TriggerRange = own.TriggerRange;
             p.SkipGameDeadzone = own.SkipGameDeadzone; p.SteeringCurve = own.SteeringCurve; p.Vibration = own.Vibration;
+            p.Online = own.Online; p.Community = own.Community; p.Service = own.Service;
             if (name != "original") p.UnlockAll = own.UnlockAll;
             return p;
         }
@@ -150,6 +155,9 @@ namespace Rewind
             s.OverlayKey = (ini.Str("Overlay", "Key", s.OverlayKey) ?? "F8").ToUpperInvariant();
             s.Monitor = OneOf(ini.Str("Performance", "Monitor", null), "off", "compact", "full");
             s.MonitorPosition = OneOf(ini.Str("Performance", "Position", null), "auto", "topleft", "topright", "bottomleft", "bottomright");
+            s.Online = ini.Bool("Online", "Enabled", s.Online);
+            s.Community = ini.Bool("Online", "Community", s.Community);
+            s.Service = ini.Str("Online", "Service", s.Service);
             // files older than the monitor may already use F9 for something else
             s.MonitorKey = (ini.Str("Performance", "Key", null) ?? new[] { "F9", "F10", "F11" }.First(k => k != s.HudKey && k != s.OverlayKey)).ToUpperInvariant();
             return s;
@@ -232,6 +240,14 @@ namespace Rewind
             b.AppendLine("[Graphics]");
             b.AppendLine("; use the files of Rewind\\HD (HD textures built from your own DiRT Rally 2.0) in place of the game's");
             b.AppendLine("HdTextures=" + (HdTextures ? 1 : 0));
+            b.AppendLine();
+            b.AppendLine("[Online]");
+            b.AppendLine("; Internet matches become lobbies opened with a code, which also works as the address in Fixed server");
+            b.AppendLine("Enabled=" + (Online ? 1 : 0));
+            b.AppendLine("; the game's Internet list shows the matches of cmr04.com");
+            b.AppendLine("Community=" + (Community ? 1 : 0));
+            b.AppendLine("; address of another lobby service (online\\worker.js in the source code); empty = the usual one");
+            b.AppendLine("Service=" + Service);
             b.AppendLine();
             b.AppendLine("[Fixes]");
             b.AppendLine("FinishBoxPerPlayer=" + (FinishBoxFix ? 1 : 0));

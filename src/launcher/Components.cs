@@ -77,12 +77,19 @@ namespace Rewind
 
         static string DllPath(string dir) { return Path.Combine(dir, "d3d9.dll"); }
 
+        // ERROR_VIRUS_INFECTED, ERROR_VIRUS_DELETED
+        static bool Blocked(Exception e) { return (uint)e.HResult == 0x800700E1 || (uint)e.HResult == 0x800700E2; }
+
         // version: of the installed copy when it can be told, or null.
         public static State Installed(string dir, out string version)
         {
             version = null;
             if (!File.Exists(DllPath(dir))) return State.None;
-            byte[] dll = File.ReadAllBytes(DllPath(dir));
+            byte[] dll;
+            try { dll = File.ReadAllBytes(DllPath(dir)); }
+            // blocked by the antivirus: the game cannot load it either, so it counts as missing
+            catch (IOException e) when (e is FileNotFoundException || Blocked(e)) { return State.None; }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return State.Other; }
             string hash = Web.Sha256(dll);
             Build known = Builds.FirstOrDefault(b => b.DllSha256 == hash);
             if (known != null) { version = known.Version; return State.Installed; }
@@ -116,7 +123,7 @@ namespace Rewind
                 GameFolder.Patiently(() => File.WriteAllBytes(DllPath(dir), dll));
                 if (Web.Sha256(File.ReadAllBytes(DllPath(dir))) != build.DllSha256) throw new FileNotFoundException();
             }
-            catch (Exception e) when (e is FileNotFoundException || (uint)e.HResult == 0x800700E1 || (uint)e.HResult == 0x800700E2)
+            catch (Exception e) when (e is FileNotFoundException || Blocked(e))
             {
                 throw new IOException(T.L("L'antivirus ha bloccato d3d9.dll. Controlla la sua cronologia: il file è quello ufficiale di DXVK.",
                                           "Your antivirus blocked d3d9.dll. Check its history: the file is the official one from DXVK."));

@@ -31,6 +31,10 @@ namespace Rewind
         }
         public static void SaveLanguage(bool italian) { Write("language.txt", italian ? "it" : "en"); }
 
+        // the name in the online matches
+        public static string Player() { return Read("player.txt") ?? ""; }
+        public static void SavePlayer(string name) { Write("player.txt", name); }
+
         public static bool CheckUpdates() { return Read("updates.txt") != "0"; }
         public static void SaveCheckUpdates(bool on) { Write("updates.txt", on ? "1" : "0"); }
 

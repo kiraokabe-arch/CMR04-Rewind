@@ -18,7 +18,7 @@ using System.Windows.Threading;
 namespace Rewind
 {
     // The window: title bar, pages on the left, and at the bottom the state of the game folder with
-    // the Play button. The pages are in Pages.cs, HdPage.cs and DownloadsPage.cs, the
+    // the Play button. The pages are in Pages.cs, HdPage.cs, OnlinePage.cs and DownloadsPage.cs, the
     // news about updates in UpdateBar.cs.
     //
     // There is no "save": an option changed here reaches CMR04Rewind.ini a moment later. Only the
@@ -130,6 +130,7 @@ namespace Rewind
             AddNav("game", "\uE804", T.L("Gioco", "Game"));
             AddNav("pad", "\uE7FC", "Controller");
             AddNav("hd", "\uE8B9", T.L("Texture HD", "HD textures"));
+            AddNav("online", "\uE774", "Online");
             AddNav("downloads", "\uE896", T.L("Download", "Downloads"));
             AddNav("about", "\uE946", "Info", Dock.Bottom);
             nav.SelectionChanged += (o, e) => { if (nav.SelectedItem != null) Show((string)((ListBoxItem)nav.SelectedItem).Tag); };
@@ -222,7 +223,7 @@ namespace Rewind
 
         // ---- pages ----
 
-        public static readonly string[] PageKeys = { "home", "display", "view", "split", "perf", "game", "pad", "hd", "downloads", "about" };
+        public static readonly string[] PageKeys = { "home", "display", "view", "split", "perf", "game", "pad", "hd", "online", "downloads", "about" };
 
         public void Select(string key) { nav.SelectedItem = nav.Items.Cast<ListBoxItem>().First(i => (string)i.Tag == key); }
 
@@ -644,12 +645,24 @@ namespace Rewind
             return true;
         }
 
-        async Task Play()
+        Task Play() { return StartGame(""); }
+
+        async Task StartGame(string arguments)
         {
             if (!await Install()) return;
-            Process game = Process.Start(new ProcessStartInfo(Path.Combine(dir, GameFolder.Exe)) { WorkingDirectory = dir, UseShellExecute = true });
+            var start = new ProcessStartInfo(Path.Combine(dir, GameFolder.Exe), arguments) { WorkingDirectory = dir, UseShellExecute = false };
+            // where the core writes how a lobby goes (OnlinePage.cs)
+            File.Delete(Online.StatePath);
+            start.EnvironmentVariables["CMR04REWIND_LOBBY"] = Online.StatePath;
+            Process game;
+            try { game = Process.Start(start); }
+            catch (Win32Exception e) when (e.NativeErrorCode == 740)  // set to run as administrator: only the shell can ask
+            {
+                game = Process.Start(new ProcessStartInfo(start.FileName, arguments) { WorkingDirectory = dir, UseShellExecute = true });
+            }
             WindowState = WindowState.Minimized;
             if (game == null) return;
+            FollowLobby(game);
             // when the game closes, the window shows what its menu changed
             try { game.EnableRaisingEvents = true; game.Exited += (o, e) => Dispatcher.BeginInvoke((Action)LookAgain); }
             catch (Win32Exception) { }  // the game runs as administrator

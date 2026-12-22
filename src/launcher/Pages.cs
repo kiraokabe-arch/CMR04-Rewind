@@ -22,6 +22,7 @@ namespace Rewind
                 case "game": return GamePage();
                 case "pad": return PadPage();
                 case "hd": return HdPage();
+                case "online": return OnlinePage();
                 case "downloads": return DownloadsPage();
                 case "about": return AboutPage();
                 default: return HomePage();

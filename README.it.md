@@ -50,6 +50,11 @@ Stessa partenza, stessa auto, 3440×1440:
 - Xbox e DualSense (USB o Bluetooth), con grilletti separati, sterzo analogico e vibrazione
 - Zona morta e curva dello sterzo regolabili
 
+**🌐 Online con gli amici** (versione candidata 0.4.0)
+- Crea una lobby, manda il codice di sei caratteri e corri: fino a 8 giocatori e niente da aprire sul router
+- Collegamento diretto tra i PC, con un ponte per i router che non lo permettono
+- Le partite pubbliche di [cmr04.com](http://cmr04.com), nel launcher e nell'elenco Internet del gioco
+
 **📈 Misuratore delle prestazioni**
 - <kbd>F9</kbd> lo mostra davanti al gioco, compatto o completo: FPS, 1% low e un grafico del frame time che si muove a ogni fotogramma
 - Uso del processore, del core più carico e della scheda video, temperatura, memoria video, RAM e risoluzione
@@ -117,6 +122,20 @@ e prendono la grana fine del materiale DR2 più simile, così il gioco resta ric
 - Il risultato va in `Rewind\HD`. I file del gioco restano come sono.
 - **Nessuna texture dei due giochi, originale o derivata, è in questo repository o nelle release**: solo
   codice, e l'[elenco](tools/hd/maps) di quale materiale va su quale texture.
+
+## Giocare online
+
+1. Nel launcher apri **Online**, scrivi il tuo nome e premi **Crea lobby**. Il gioco si apre nella lobby e il codice è
+   già negli appunti.
+2. Manda il codice agli amici. Lo scrivono in **Online**, oppure nel gioco in Rete, Server fisso.
+3. Scegli la prova e parti.
+
+Quando i router lo permettono i PC si collegano direttamente, quindi i giocatori di una lobby possono vedere l'indirizzo IP
+degli altri: dai il codice solo a chi conosci. Se Windows Firewall chiede di `cmr4.exe`, consentilo.
+
+Tutti devono avere Rewind 0.4.0-rc1 o successivo, dalla [pagina delle release](https://github.com/kiraokabe-arch/CMR04-Rewind/releases): l'ultima versione stabile, la
+0.3.0, non ha ancora la pagina **Online**. Le partite in rete locale e gli indirizzi IP scritti a mano funzionano come
+sempre. Il servizio che presenta i giocatori è una [piccola funzione open source](online/worker.js) che non salva nulla.
 
 ## Come funziona
 

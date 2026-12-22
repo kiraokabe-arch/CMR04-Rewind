@@ -24,5 +24,8 @@ bool featureChaseCamera(Context& ctx);
 bool featureHudElements(Context& ctx);
 bool featureGameMemory(Context& ctx);
 bool featureSharpInterface(Context& ctx);
+bool featureServerAnswers(Context& ctx);
+bool featureDisplayModes(Context& ctx);
+bool featureOwnFolder(Context& ctx);
 
 }  // namespace rw

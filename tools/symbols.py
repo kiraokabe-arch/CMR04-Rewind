@@ -114,6 +114,17 @@ SYMBOLS = [
     S('g_quit', 'Abs32', 0xa5dec0, at=0x4c54e0),            # set by the menu's Quit; the main loop then shuts down
     S('g_restart', 'Abs32', 0xa5dec4, at=0x4d1ab4),         # non-zero: restart instead of quitting
 
+    # ---- network ----
+    S('g_net_mode', 'Abs32', 0xa41e80, at=0x4dc5b0),        # 0 LAN, 1 Internet, 2 fixed server
+    S('fn_server_value', 'Code', 0x550614),                 # text of a value of a server (server, key, default)
+    S('g_address_letters', 'Abs32', 0x5a85b8, at=0x4caec3), # characters the "fixed server" field takes
+
+    # ---- display modes ----
+    S('fn_mode_list', 'Code', 0x406680),                    # lists the display modes of an adapter, 4:3 only
+
+    # ---- folder of the game ----
+    S('site_install_path', 'Code', 0x50283c),               # call: reads INSTALL_PATH, or the developers' folder
+
     # ---- memory ----
     S('site_heap_size', 'Code', 0x5027df, wild=(7, 4)),     # mov [esp+120h], 5500000h: size of the game's memory arena
 ]

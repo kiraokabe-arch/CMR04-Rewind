@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.4.0-rc1 (2026-12-22)
+
+A release candidate. Races between two PCs went well on one network, with the direct link and through
+the relay. Still to be tried: PCs on different networks, and lobbies of three players or more.
+
+- Online lobbies with a code. One player creates a lobby, from the launcher's new Online page or from
+  the game's own Internet menu, and sends the six-character code to the others, who type it in the
+  launcher or in the game under Fixed server. Up to 8 players, nothing to open on the router.
+- The PCs link directly whenever their routers allow it. When they do not, the race goes through a
+  relay, with a little more delay. The game's own network code is the original one.
+- The lobbies are private: they are in no list, and only who has the code gets in. The service that
+  introduces the players (`online/worker.js`) runs on Cloudflare and stores nothing. Anyone can run
+  their own and write its address in `CMR04Rewind.ini`.
+- With a direct link the players of a lobby can see each other's IP address, as with any direct
+  connection. The launcher says so.
+- The public matches of the community server cmr04.com, in the launcher and in the game's Internet
+  list, without editing the `hosts` file.
+- A panel in the network menus shows the code and how each player is linked; during a race it only
+  appears when someone stops answering. `CMR04Rewind.log` tells the same story after a match, without
+  addresses: attach it when you report a problem.
+- Impossible values in a server's answer (such as a huge number of players, a fault known since 2004)
+  no longer close the game.
+- The game starts on screens with no 4:3 display mode, where it closed with "Adapter has no modes !".
+- A copy of the game that was never installed (a folder moved from another PC) finds its own files
+  instead of crashing at start.
+- The launcher no longer closes when the antivirus blocks the `d3d9.dll` in the game folder.
+
 ## 0.3.0 (2026-12-21)
 
 - Sharp text and HUD: the first time it installs Rewind, the launcher redraws the game's fonts with

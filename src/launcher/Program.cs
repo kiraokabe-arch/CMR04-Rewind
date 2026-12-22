@@ -11,7 +11,7 @@ using System.Windows.Threading;
 [assembly: AssemblyTitle("CMR04 Rewind")]
 [assembly: AssemblyProduct("CMR04 Rewind")]
 [assembly: AssemblyCopyright("MIT License")]
-[assembly: AssemblyVersion(Rewind.Updates.Current + ".0")]
+[assembly: AssemblyVersion(Rewind.Updates.Numbers + ".0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]  // sharp on every monitor, TLS 1.2
 
 namespace Rewind

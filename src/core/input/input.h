@@ -18,6 +18,8 @@ void wrapDirectInput(REFIID iid, void** object);
 
 // Options the controller layer uses while the game runs (the in-game menu changes them).
 InputConfig& liveInput();
+// Whether a stage is on the screen; true also when the game's states are not known.
+bool gameInRace();
 // Buttons and left stick of a controller (XInput is loaded on first use).
 bool readPad(DWORD slot, WORD& buttons, SHORT& lx, SHORT& ly);
 

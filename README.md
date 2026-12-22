@@ -50,6 +50,11 @@ Same start line, same car, 3440×1440:
 - Xbox and DualSense (USB or Bluetooth), with separate triggers, analog steering and vibration
 - Adjustable deadzone and steering curve
 
+**🌐 Online with friends** (0.4.0 release candidate)
+- Create a lobby, send its six-character code, race: up to 8 players and nothing to open on the router
+- Direct link between the PCs, with a relay for the routers that do not allow one
+- The public matches of [cmr04.com](http://cmr04.com), in the launcher and in the game's Internet list
+
 **📈 Performance monitor**
 - <kbd>F9</kbd> shows it over the game, compact or full: FPS, 1% low and a frame time graph that moves with every frame
 - Use of the processor, its busiest core and the graphics card, temperature, video memory, RAM and resolution
@@ -117,6 +122,20 @@ grain of the closest DR2 material, so the game still looks like itself.
 - The result goes in `Rewind\HD`. The game's own files stay as they are.
 - **No texture of either game, original or derived, is in this repository or in the releases**: only
   code, and the [list](tools/hd/maps) of which material suits which texture.
+
+## Playing online
+
+1. In the launcher open **Online**, type your name and press **Create lobby**. The game opens in the lobby and the code
+   is already on your clipboard.
+2. Send the code to your friends. They type it in **Online**, or in the game under Network, Fixed server.
+3. Choose the stage and start.
+
+The PCs link directly when their routers allow it, so the players of a lobby can see each other's IP address: give the
+code only to people you know. If Windows Firewall asks about `cmr4.exe`, allow it.
+
+Everybody needs Rewind 0.4.0-rc1 or later, from the [releases page](https://github.com/kiraokabe-arch/CMR04-Rewind/releases): the latest stable version, 0.3.0, has no
+**Online** page yet. Matches on the local network and typed IP addresses work as they always did.
+The service that introduces the players is a [small open-source function](online/worker.js) that stores nothing.
 
 ## How it works
 
